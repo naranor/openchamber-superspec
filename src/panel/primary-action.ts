@@ -17,6 +17,8 @@ type State = {
   disabled: boolean;
   pending?: boolean;
   available?: ReadonlySet<Workflow> | null;
+  completedTasks?: number;
+  totalTasks?: number;
   action: (intent: PrimaryIntent) => void;
 };
 
@@ -50,7 +52,7 @@ export function mountPrimaryAction(root: HTMLElement) {
         captured.stage !== state.stage
       )
         return;
-      const intent = stageWorkflows(captured.stage, captured.available)
+      const intent = stageWorkflows(captured.stage, captured.available, captured)
         .slice(1)
         .flatMap((workflow) =>
           workflowDestinations(workflow).map(
@@ -148,7 +150,7 @@ export function mountPrimaryAction(root: HTMLElement) {
     update(next: State) {
       deferred = null;
       state = next;
-      const offered = stageWorkflows(next.stage, next.available);
+      const offered = stageWorkflows(next.stage, next.available, next);
       const order = offered.slice(0, 1);
       const hasMore = offered.length > 1;
       if (!hasMore) moreRoot.remove();

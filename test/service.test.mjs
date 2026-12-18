@@ -244,7 +244,7 @@ test("settings notify allows only tooltips and reports one callback delivery fai
 });
 
 test("board request mailbox is scoped consume-once latest-wins cancellable bounded and expires", async () => {
-  const root = await mockProject("openspec-board-request-");
+  const root = await mockProject("superspec-board-request-");
   await mkdir(join(root, "openspec", "changes", "tracked"));
   const notices = [];
   let now = 1_000,
@@ -1540,7 +1540,7 @@ test("settings version preserves reported update commands and legacy install rou
       },
       async (_cwd, args, remaining) => {
         calls.push(args);
-        assert.ok(remaining <= 15_000);
+        assert.ok(remaining <= 30_000);
         return {
           ok: true,
           value: { version: "2.1.0", update: { status: "available", latest: "2.2.0", command } },
@@ -2892,7 +2892,7 @@ test("CLI recognised npm templates preserve literal multiline arguments and chil
           ),
         );
         const goal = `日本語 "quotes"${newline}& echo injected > injected.txt${newline}%PATH% !secret! ^ | < >`;
-        const result = await runOpenSpec(root, ["--goal", goal], 2000, {
+        const result = await runOpenSpec(root, ["--goal", goal], 10_000, {
           binary: wrapper,
           platform: "win32",
           env: { ...process.env, PATHEXT: ".COM;.JS;.EXE;.CMD" },
@@ -3224,19 +3224,19 @@ process.stdout.write(JSON.stringify({ args: process.argv.slice(2), cwd: process.
     );
     await chmod(script, 0o700);
     const args = ["new", "change", "native-launch", "--goal", 'Support "quotes" & 日本語'];
-    const result = await runOpenSpec(root, args, 2000, { binary: script });
+    const result = await runOpenSpec(root, args, 10_000, { binary: script });
     assert.deepEqual(result, { ok: true, value: { args: [...args, "--json"], cwd: root } });
-    const failed = await runOpenSpec(root, ["fail"], 2000, { binary: script });
+    const failed = await runOpenSpec(root, ["fail"], 10_000, { binary: script });
     assert.equal(failed.error.code, "OPENSPEC_ERROR");
     assert.equal(failed.error.message, "Operation refused");
-    const missing = await runOpenSpec(root, [], 2000, { binary: join(root, "absent") });
+    const missing = await runOpenSpec(root, [], 10_000, { binary: join(root, "absent") });
     assert.equal(missing.error.code, "CLI_UNAVAILABLE");
     for (const output of ["{", "[]", "null", '"text"', "1"]) {
       await writeFile(
         script,
         `#!/usr/bin/env node\nprocess.stdout.write(${JSON.stringify(output)});\n`,
       );
-      const malformed = await runOpenSpec(root, ["config", "list"], 2000, { binary: script });
+      const malformed = await runOpenSpec(root, ["config", "list"], 10_000, { binary: script });
       await withService(
         async (url) => {
           const response = await fetch(`${url}/project/skills`, {

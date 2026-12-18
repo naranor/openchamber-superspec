@@ -2083,6 +2083,8 @@ ${GUEST_UI_LOOK_CSS}`;
   ];
   var configSkills = ["openspec-create-config", "openspec-update-config"];
   var discoveredSkills = [...workflowSkills, ...configSkills];
+  var coreWorkflows = ["propose", "explore", "apply", "update", "sync", "archive"];
+  var superspecWorkflows = [...coreWorkflows, "verify", "continue"];
   var documentKey = (artifactId, selector) => JSON.stringify([artifactId, selector]);
   function record(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid data.");
@@ -3022,9 +3024,9 @@ ${GUEST_UI_LOOK_CSS}`;
     },
     contributes: {
       panel: {
-        id: "openspec-board",
-        name: "OpenSpec",
-        icon: "assets/openspec-logo.svg",
+        id: "superspec-board",
+        name: "SuperSpec",
+        icon: "assets/superspec-logo.svg",
         entry: "panel/index.html",
         mobile: true
       },

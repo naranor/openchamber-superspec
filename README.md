@@ -1,10 +1,13 @@
-# OpenSpec for OpenChamber
+# SuperSpec for OpenChamber
 
-A GUI for [OpenSpec](https://openspec.dev) in OpenChamber. Pass changes to an agent and follow them
-from an idea to implementation.
+A GUI for [SuperSpec](https://github.com/danielhanold/superspec) (OpenSpec schema + Superpowers) in
+OpenChamber. Pass changes to an agent and follow them from brainstorm through finalize.
 
-![The fictional Fart Atlas project, with changes grouped by stage and task progress.](docs/images/board-view.jpg)
-![A Fart Atlas change with its goal, labels and proposal open.](docs/images/change-view.jpg)
+Forked from [deinspanjer/openchamber-openspec](https://github.com/deinspanjer/openchamber-openspec)
+(MIT). The board still runs the OpenSpec CLI; setup installs the SuperSpec schema.
+
+![The checkout-api project board, with changes grouped by stage and task progress.](docs/images/board-view.jpg)
+![The rate-limit-middleware change with its goal, labels and SuperSpec proposal open.](docs/images/change-view.jpg)
 
 ## Get started
 
@@ -12,6 +15,9 @@ Requires:
 
 - OpenChamber 2.7.3 or later
 - OpenSpec CLI 2.0 or later
+- [SuperSpec](https://github.com/danielhanold/superspec) schema (vendored into this extension; setup/Sync
+  installs it — no separate clone needed)
+- Superpowers skills available to the agent (Cursor plugin or equivalent)
 - Node.js 22.20 or later, for the npm install
 
 1. Install OpenSpec on the machine that runs OpenChamber:
@@ -21,28 +27,31 @@ Requires:
    ```
 
 2. In OpenChamber's **Settings > Extensions**, add
-   `https://github.com/jaythomasonprojects/openchamber-openspec.git`.
+   `https://github.com/naranor/openchamber-superspec.git`.
 3. Choose **Allow and enable** if you trust the requested permissions:
    - `prompt`: prepare workflows in the current chat.
    - `sessions`: read session activity and start workflow sessions or worktrees.
    - `model`: generate goals and labels with your Small Model.
    - `service` (`exec: openspec`): run the CLI with your full user access.
-4. Open **OpenSpec** in the rail or under **Extension pages**.
+4. Open **SuperSpec** in the rail or under **Extension pages**.
 5. Open the board's **Settings**, choose your **Workflows** and click **Apply**. These apply to
-   every project on this OpenChamber server. Core workflows stay selected; add **Verify change** if
-   you want a verification step.
-6. Without an OpenSpec root, choose **Set up OpenSpec** in the same Settings dialog. For an existing
-   project, use **Sync** on the Project page instead.
+   every project on this OpenChamber server. Core workflows include **Verify change** and **Continue
+   change** for the SuperSpec finalize path.
+6. Without an OpenSpec planning root, choose **Set up SuperSpec** in the same Settings dialog. Setup
+   creates `openspec/`, installs the vendored SuperSpec schema, and sets `schema: superspec`. For an
+   existing project, use **Sync** on the Project page instead (Sync also ensures the schema).
 
 ## Making a change
 
 1. Create a change with **New change**.
-2. Choose **Explore** to think it through, or **Propose** to prepare a plan.
+2. Choose **Explore** to think it through, or **Propose** / **Fast-forward** for SuperSpec planning
+   (brainstorm → proposal → specs → tasks → plan).
 3. Follow the change and its linked session activity on the board.
-4. Choose **Apply** to implement the plan. Using **New worktree**? Commit the change first. A new
-   worktree only gets files already committed on your base branch.
-5. Once complete, choose **Verify**, if enabled, to check the implementation against the plan.
-6. Choose **Archive** to finish the change.
+4. Choose **Apply** to implement via worktree + Superpowers TDD against `plan.md`. Using **New
+   worktree**? Commit the change first. A new worktree only gets files already committed on your
+   base branch.
+5. Choose **Verify** to check the implementation against SuperSpec artefacts.
+6. Choose **Continue** to finalize (git closeout / `finalize.md`), then **Archive**.
 
 A workflow button prepares a draft in the current chat for you to send. Its arrow offers **New
 chat**; **Apply** also offers **New worktree**.
@@ -52,7 +61,8 @@ chat**; **Apply** also offers **New worktree**.
 **Board.** Changes grouped by stage, with progress and workflow actions. Choose Card view, Compact
 view or List view beside Search, or through the view menu on narrow panels. Card shows full
 previews; Compact omits goals and progress captions; List keeps each change on one line. Card and
-Compact show one progress bar, following required planning artefacts first, then tasks.
+Compact show one progress bar, following required planning artefacts first, then tasks. Changes with
+an unsettled `finalize` artefact stay In progress rather than Complete.
 
 Desktop defaults to Card, phones to Compact and tablets to List; resizing does not switch views. An
 explicit choice stays across projects on this device when the host supports device storage. Search
@@ -62,17 +72,17 @@ destination arrow. When those controls cannot fit, scroll their action strip hor
 Change for complete names and labels. Collapse stages, or use **Archive all** for completed changes.
 Use **Refresh** after agent edits.
 
-**Change view.** Read planning documents and tasks. Edit **Goal** and **Labels**, or generate them
-with your Small Model.
+**Change view.** Read planning documents and tasks (`brainstorm`, `plan`, `apply`, `verify`,
+`finalize`, and the rest). Edit **Goal** and **Labels**, or generate them with your Small Model.
 
 **Project page.** Select the caret beside the project name to see project-wide OpenSpec **Config**
-and **Specs**. **Sync** runs `openspec update` for the saved workflows and verifies the installed
-skills. With no tools or skills configured, update cannot install missing skills: the panel reports
-that limitation and keeps the guidance, without initialising the existing root. Apply and Sync
-refresh skills without reloading the board; initial setup loads the new board.
+and **Specs**. **Sync** ensures the SuperSpec schema, runs `openspec update` for the saved
+workflows, and verifies the installed skills. With no tools or skills configured, update cannot
+install missing skills: the panel reports that limitation and keeps the guidance, without
+initialising the existing root. Apply and Sync refresh skills without reloading the board; initial
+setup loads the new board.
 
-Having trouble?
-[Raise an issue](https://github.com/jaythomasonprojects/openchamber-openspec/issues).
+Having trouble? [Raise an issue](https://github.com/naranor/openchamber-superspec/issues).
 
 ## Contribute
 
@@ -96,9 +106,9 @@ remain available.
 
 Work Status also requires a manual manifest edit. While `workStatus` is false, omit
 `openchamber.contributes.statusSection` from `package.json`. To enable it, restore
-`{ "entry": "panel/status.html", "title": "OpenSpec", "height": 160, "requiresProject": true }`; the
-unconditional manifest test checks consistency with the flag. Retain the status source, HTML, bundle
-and build command while hidden.
+`{ "entry": "panel/status.html", "title": "SuperSpec", "height": 160, "requiresProject": true }`;
+the unconditional manifest test checks consistency with the flag. Retain the status source, HTML,
+bundle and build command while hidden.
 
 Before re-enabling any feature, review its implementation, rebuild with `npm run build`, run its
 applicable enabled-feature tests and accept its visible behaviour in the development host. Update
@@ -107,6 +117,6 @@ establish acceptance of the retained implementation.
 
 To try a build beside the released extension on the same host, use a separate copy of the checkout.
 In its `package.json`, change `name` and `openchamber.contributes.panel.id` (and the panel's
-`name`), for example to `openchamber-openspec-dev` and `openspec-board-dev`. Then run
+`name`), for example to `openchamber-superspec-dev` and `superspec-board-dev`. Then run
 `npm run build` and install that copy. The panel reads its id from the manifest, so the copy links
 its own sessions and opens its own board.

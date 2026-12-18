@@ -19,11 +19,13 @@ export const workflowDestinations = (workflow: Workflow): readonly Destination[]
   workflow === "apply" ? ["current", "chat", "worktree"] : ["current", "chat"];
 export type ProjectWorkflow = "config" | "specs";
 export type ProjectAction = "create config" | "update config" | "generate specs";
+/** Closeout-first order while tasks are done but SuperSpec finalize is still open. */
+export const progressCloseout: readonly Workflow[] = ["continue", "verify", "apply", "update"];
 export const workflows: Record<Stage, readonly Workflow[]> = {
   planning: ["propose", "explore"],
   ready: ["apply", "update", "explore"],
-  progress: ["apply", "verify", "update"],
-  complete: ["archive", "verify"],
+  progress: ["apply", "verify", "continue", "update"],
+  complete: ["archive", "continue", "verify"],
 };
 const candidates: Record<Stage, readonly Workflow[]> = {
   planning: ["propose", "ff", "continue", "explore"],
@@ -54,12 +56,31 @@ export function availableWorkflows(skills: Skills | null): ReadonlySet<Workflow>
   );
 }
 
+export type WorkflowContext = {
+  completedTasks?: number;
+  totalTasks?: number;
+};
+
+function defaultsFor(stage: Stage, context?: WorkflowContext): readonly Workflow[] {
+  if (
+    stage === "progress" &&
+    context &&
+    (context.totalTasks ?? 0) > 0 &&
+    context.completedTasks === context.totalTasks
+  )
+    return progressCloseout;
+  return workflows[stage];
+}
+
 /** A stage with no available candidate keeps its default actions. */
 export function stageWorkflows(
   stage: Stage,
   available: ReadonlySet<Workflow> | null | undefined,
+  context?: WorkflowContext,
 ): readonly Workflow[] {
-  if (!available) return workflows[stage];
-  const offered = candidates[stage].filter((workflow) => available.has(workflow));
-  return offered.length ? offered : workflows[stage];
+  const fallback = defaultsFor(stage, context);
+  if (!available) return fallback;
+  const pool = stage === "planning" ? candidates.planning : fallback;
+  const offered = pool.filter((workflow) => available.has(workflow));
+  return offered.length ? offered : fallback;
 }

@@ -11,6 +11,7 @@ import {
   decodeSettingsVersion,
   discoveredSkills,
   coreWorkflows,
+  superspecWorkflows,
   allWorkflows,
   type Profile,
   type BoardScope,
@@ -32,6 +33,16 @@ import {
   type ServiceError,
   ServiceFault,
 } from "./cli.js";
+import {
+  artifactDocumentLabel,
+  ensureSuperspecSchema,
+  superspecSchemaVendorRoot,
+} from "./superspec-schema.js";
+
+// esbuild CJS outfile preserves __dirname as service/.
+declare const __dirname: string;
+
+const schemaVendorRoot = () => superspecSchemaVendorRoot(join(__dirname, ".."));
 
 type Scope = { root: string; planning: string; planningRoot: string };
 type State = Scope & { changeRoot: string; status: Json };
@@ -483,7 +494,11 @@ export function createOpenSpecAdapter(
             "Document path is outside the selected change.",
             502,
           );
-        documents.push({ artifactId: artifact.id, selector, label: selector });
+        documents.push({
+          artifactId: artifact.id,
+          selector,
+          label: artifactDocumentLabel(artifact.id, selector),
+        });
       }
     }
     return documents.sort(
@@ -827,17 +842,29 @@ export function createOpenSpecAdapter(
                 : entry.name === "tasks.md"
                   ? "tasks"
                   : entry.name.slice(0, -3);
-          documents.push({ artifactId, selector, label: selector });
+          documents.push({
+            artifactId,
+            selector,
+            label: artifactDocumentLabel(artifactId, selector),
+          });
           if (documents.length > 200)
             throw serviceError("INPUTS_TOO_LARGE", "Too many archived documents.", 413);
         }
       }
     }
     await walk(changeRoot, 0);
-    const rank = (id: string) =>
-      ["proposal", "specs", "design", "tasks"].includes(id)
-        ? ["proposal", "specs", "design", "tasks"].indexOf(id)
-        : 4;
+    const order = [
+      "brainstorm",
+      "proposal",
+      "design",
+      "specs",
+      "tasks",
+      "plan",
+      "apply",
+      "verify",
+      "finalize",
+    ];
+    const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
     return documents.sort(
       (a, b) => rank(a.artifactId) - rank(b.artifactId) || a.selector.localeCompare(b.selector),
     );
@@ -1163,11 +1190,34 @@ export function createOpenSpecAdapter(
   ): Promise<CliResult> {
     const current = await scoped(directory, expectedRoot, expectedPlanning);
     await planningScope(current.root, current.planning);
+    let schemaMessage: string | null = null;
+    try {
+      const schema = await ensureSuperspecSchema(current.planningRoot, schemaVendorRoot());
+      if (schema.message) schemaMessage = schema.message;
+    } catch (caught) {
+      return failure(
+        serviceError(
+          "BAD_REQUEST",
+          caught instanceof Error
+            ? `SuperSpec schema sync failed: ${caught.message}`
+            : "SuperSpec schema sync failed.",
+          500,
+        ),
+      );
+    }
+    await planningScope(current.root, current.planning);
     const result = await run(current.root, ["update"], undefined, { json: false });
     if (!result.ok) return result;
     await planningScope(current.root, current.planning);
     const verified = await verifySkills(current);
     await planningScope(current.root, current.planning);
+    if (schemaMessage && !verified.message)
+      return { ok: true, value: { ...verified, message: schemaMessage } };
+    if (schemaMessage && verified.message)
+      return {
+        ok: true,
+        value: { ...verified, message: `${schemaMessage} ${verified.message}` },
+      };
     return { ok: true, value: verified };
   }
 
@@ -1289,6 +1339,26 @@ export function createOpenSpecAdapter(
     if (!result.ok) return result;
     const final = await context(canonical, canonical);
     if ("code" in final) return failure(final);
+    try {
+      await ensureSuperspecSchema(final.planningRoot, schemaVendorRoot());
+    } catch (caught) {
+      throw serviceError(
+        "SETUP_REFUSED",
+        caught instanceof Error
+          ? `OpenSpec init succeeded, but SuperSpec schema install failed: ${caught.message}`
+          : "OpenSpec init succeeded, but SuperSpec schema install failed.",
+        500,
+      );
+    }
+    for (const [key, setting] of [
+      ["workflows", JSON.stringify([...superspecWorkflows])],
+      ["profile", "custom"],
+    ] as const) {
+      const configured = await run(canonical, ["config", "set", key, setting], undefined, {
+        json: false,
+      });
+      if (!configured.ok) return configured;
+    }
     return { ok: true, value: { root: final.root } };
   }
 

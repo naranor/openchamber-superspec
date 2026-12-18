@@ -209,7 +209,7 @@ export function mountBoardView(
   const contextNotice = document.createElement("p");
   contextNotice.className = "notice";
   contextNotice.textContent =
-    "Select an OpenChamber project or worktree to view its OpenSpec changes.";
+    "Select an OpenChamber project or worktree to view its SuperSpec changes.";
   const board = document.createElement("section");
   board.className = "board";
   const sections = [...stages, { id: "archived", label: "Archived", action: "" }].map((stage) => {
@@ -424,6 +424,8 @@ export function mountBoardView(
         pending: item.pending,
         action: item.action,
         available: currentAvailable,
+        completedTasks: change.completedTasks,
+        totalTasks: change.totalTasks,
       });
     entry.actionRoot.hidden = !!item.archived;
     entry.status.hidden = !item.stale && !item.unavailable;
@@ -489,8 +491,8 @@ export function mountBoardView(
         state.canSetup
           ? {
               tone: "warning",
-              title: "OpenSpec is not set up",
-              body: "Open Settings to set up OpenSpec for this project.",
+              title: "SuperSpec is not set up",
+              body: "Open Settings to set up SuperSpec for this project.",
             }
           : null,
       );

@@ -1,5 +1,5 @@
 {
-  "name": "openchamber-openspec",
+  "name": "openchamber-superspec",
   "version": "1.5.0",
   "private": true,
   "type": "module",
@@ -12,13 +12,14 @@
     "build:service": "esbuild src/service.ts --bundle --format=cjs --platform=node --target=node22 --outfile=service/main.js",
     "build:model:test": "esbuild src/model.ts --bundle --format=esm --platform=node --target=node22 --outfile=build/model.mjs",
     "build:resources:test": "esbuild src/panel/resources.ts --bundle --format=esm --platform=node --target=node22 --outfile=build/resources.mjs",
+    "build:schema:test": "esbuild src/service/superspec-schema.ts --bundle --format=esm --platform=node --target=node22 --outfile=build/superspec-schema.mjs",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run build",
     "lint": "eslint src eslint.config.mjs",
     "lint:fix": "eslint src eslint.config.mjs --fix",
     "format:check": "prettier --check src test panel/*.html service/package.json package.json tsconfig.json eslint.config.mjs README.md .prettierrc .vscode/tasks.json",
     "format": "prettier --write src test panel/*.html service/package.json package.json tsconfig.json eslint.config.mjs README.md .prettierrc .vscode/tasks.json",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build:panel && npm run build:status && npm run build:service && npm run build:model:test && npm run build:resources:test && node --test test/*.test.mjs",
+    "test": "npm run build:panel && npm run build:status && npm run build:service && npm run build:model:test && npm run build:resources:test && npm run build:schema:test && node --test --test-concurrency=4 test/*.test.mjs",
     "clean": "node -e \"for (const file of ['panel/main.js', 'panel/status.js', 'service/main.js']) require('node:fs').rmSync(file, { force: true })\""
   },
   "openchamber": {
@@ -28,9 +29,9 @@
     },
     "contributes": {
       "panel": {
-        "id": "openspec-board",
-        "name": "OpenSpec",
-        "icon": "assets/openspec-logo.svg",
+        "id": "superspec-board",
+        "name": "SuperSpec",
+        "icon": "assets/superspec-logo.svg",
         "entry": "panel/index.html",
         "mobile": true
       },

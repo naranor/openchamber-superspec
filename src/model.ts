@@ -37,22 +37,27 @@ function requiredArtifactIds(change: ChangeSummary): Set<string> {
   return required;
 }
 
+function isSettled(artifact: Artifact | undefined): boolean {
+  return artifact?.status === "done" || artifact?.status === "skipped";
+}
+
 export function deriveChange(change: ChangeSummary): DerivedChange {
   const required = requiredArtifactIds(change);
   const applicable = change.artifacts.filter((artifact) => required.has(artifact.id));
-  const completedArtifacts = applicable.filter(
-    (artifact) => artifact.status === "done" || artifact.status === "skipped",
-  ).length;
-  const pendingCondition = applicable.some(
-    (artifact) => artifact.status !== "done" && artifact.status !== "skipped",
-  );
+  const completedArtifacts = applicable.filter((artifact) => isSettled(artifact)).length;
+  const pendingCondition = applicable.some((artifact) => !isSettled(artifact));
+  const byId = new Map(change.artifacts.map((artifact) => [artifact.id, artifact]));
+  // SuperSpec closeout: keep the change out of Complete until finalize settles.
+  const finalize = byId.get("finalize");
+  const closeoutPending = !!finalize && !isSettled(finalize);
+  const tasksDone = change.totalTasks > 0 && change.completedTasks === change.totalTasks;
   const stage: Stage = pendingCondition
     ? "planning"
     : change.totalTasks === 0 || change.completedTasks === 0
       ? "ready"
-      : change.completedTasks === change.totalTasks
-        ? "complete"
-        : "progress";
+      : !tasksDone || closeoutPending
+        ? "progress"
+        : "complete";
 
   return {
     ...change,

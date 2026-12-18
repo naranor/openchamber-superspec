@@ -14,7 +14,7 @@ export function mountSetupDialog(
   const dialog = document.createElement("dialog");
   const title = document.createElement("h2");
   title.id = "setup-title";
-  title.textContent = "Set up OpenSpec?";
+  title.textContent = "Set up SuperSpec?";
   dialog.setAttribute("aria-labelledby", title.id);
   const description = document.createElement("p");
   let message = "";
@@ -114,7 +114,7 @@ export function mountSetupDialog(
     open() {
       target = callbacks.current();
       if (!target || dialog.open) return;
-      description.textContent = `Create openspec/ in ${target}, with a config file, changes folder and specs folder, and install OpenCode skills. The CLI may install skills for your account.`;
+      description.textContent = `Create openspec/ in ${target} with the SuperSpec schema, config, changes and specs folders, and install OpenCode skills. The CLI may install skills for your account.`;
       message = unresolved.has(target)
         ? "The previous setup outcome is unresolved. Read the original project before another attempt."
         : "";

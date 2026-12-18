@@ -29,14 +29,14 @@ export function mountSettings(
   const openSpecSection = document.createElement("section");
   openSpecSection.className = "settings-openspec section-stack";
   const openSpecTitle = document.createElement("h3");
-  openSpecTitle.textContent = "OpenSpec";
+  openSpecTitle.textContent = "SuperSpec";
   let canSetup = false;
   const project = document.createElement("section");
   project.className = "settings-project section-stack";
   project.hidden = true;
   const setupRoot = document.createElement("div");
   const setup = mountButton(setupRoot, {
-    label: "Set up OpenSpec",
+    label: "Set up SuperSpec",
     size: "sm",
     onClick: () => {
       if (!canSetup) return;
@@ -122,22 +122,22 @@ export function mountSettings(
   workflowSection.setAttribute("aria-labelledby", workflowTitle.id);
   const workflowDescription = document.createElement("p");
   workflowDescription.textContent =
-    "Choose the OpenSpec workflows your agents get. Applies to every project on this OpenChamber server.";
+    "Choose the SuperSpec workflows your agents get. Applies to every project on this OpenChamber server.";
   const picker = document.createElement("div");
   picker.className = "workflow-picker";
   const workflowOptions = [
-    ["propose", "Propose change", "Create proposal, design, and tasks from a request"],
+    ["propose", "Propose change", "Brainstorm through plan artefacts for a request"],
     ["explore", "Explore ideas", "Investigate a problem before implementation"],
     ["new", "New change", "Create a new change scaffold quickly"],
-    ["continue", "Continue change", "Create a change's next planning artefact"],
-    ["apply", "Apply tasks", "Implement tasks from the current change"],
+    ["continue", "Continue change", "Finalize after verify, or create the next planning artefact"],
+    ["apply", "Apply tasks", "Implement via worktree + Superpowers TDD against plan.md"],
     ["update", "Update change", "Revise the planning artefacts of an existing change"],
-    ["ff", "Fast-forward", "Create all of a change's planning artefacts in one go"],
+    ["ff", "Fast-forward", "Create all SuperSpec planning artefacts in one go"],
     ["sync", "Sync specs", "Sync change artefacts with specs"],
     ["archive", "Archive change", "Finalise and archive a completed change"],
     ["bulk-archive", "Bulk archive", "Archive multiple completed changes together"],
-    ["verify", "Verify change", "Run verification checks against a change"],
-    ["onboard", "Onboard", "Guided onboarding flow for OpenSpec"],
+    ["verify", "Verify change", "Verify implementation against SuperSpec artefacts"],
+    ["onboard", "Onboard", "Guided onboarding flow for SuperSpec"],
   ] as const;
   const checkboxes = workflowOptions.map(([id, label, hint]) => {
     const target = document.createElement("div");
@@ -201,7 +201,7 @@ export function mountSettings(
         selectedWorkflows = new Set(submitted);
     }
     paintWorkflows();
-    if (!profileReady) notify("error", "The OpenSpec workflow profile is unavailable.");
+    if (!profileReady) notify("error", "The SuperSpec workflow profile is unavailable.");
   }
   async function applyWorkflows() {
     if (!directory) return;
@@ -286,9 +286,9 @@ export function mountSettings(
     });
   }
   const telemetrySwitch = mountSwitch(telemetryRoot, {
-    label: "OpenSpec telemetry",
+    label: "OpenSpec CLI telemetry",
     description:
-      "Send anonymous usage data to the OpenSpec maintainers. Environment variables such as OPENSPEC_TELEMETRY or DO_NOT_TRACK still turn it off.",
+      "Send anonymous usage data to the OpenSpec CLI maintainers. Environment variables such as OPENSPEC_TELEMETRY or DO_NOT_TRACK still turn it off.",
     checked: true,
     disabled: true,
     onChange: (enabled) => {
@@ -346,7 +346,7 @@ export function mountSettings(
     },
   });
   const versionTitle = document.createElement("h3");
-  telemetryRoot.querySelector("button")!.setAttribute("aria-label", "OpenSpec telemetry");
+  telemetryRoot.querySelector("button")!.setAttribute("aria-label", "OpenSpec CLI telemetry");
   versionTitle.textContent = "About";
   const aboutRoot = document.createElement("section");
   aboutRoot.className = "settings-about section-stack";
@@ -365,7 +365,7 @@ export function mountSettings(
     onChange: () => {},
   });
   const extension = mountTextField(extensionRoot, {
-    label: "OpenChamber OpenSpec extension",
+    label: "OpenChamber SuperSpec extension",
     value: manifest.version,
     disabled: true,
     onChange: () => {},
@@ -375,8 +375,8 @@ export function mountSettings(
     [cliRoot, "https://github.com/Fission-AI/OpenSpec", "OpenSpec CLI on GitHub"],
     [
       extensionRoot,
-      "https://github.com/jaythomasonprojects/openchamber-openspec",
-      "OpenChamber OpenSpec extension on GitHub",
+      "https://github.com/naranor/openchamber-superspec",
+      "OpenChamber SuperSpec extension on GitHub",
     ],
   ] as const) {
     const linkRoot = document.createElement("span");
@@ -430,7 +430,7 @@ export function mountSettings(
     const telemetryRead = telemetryGeneration;
     alert.update(null);
     cli.update({
-      value: directory ? "Loading version…" : "Select a project to read OpenSpec settings.",
+      value: directory ? "Loading version…" : "Select a project to read SuperSpec settings.",
     });
     telemetryReady = false;
     paintTelemetry();

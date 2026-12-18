@@ -84,7 +84,7 @@ function hostHtml(status = false) {
     window.__releaseStorage = () => { holdStorage = false; pendingStorage.splice(0).forEach(finish => finish()); };
     let archived = [];
     let archiveFailure = false;
-    let skills = ["openspec-propose", "openspec-explore", "openspec-apply-change", "openspec-update-change", "openspec-sync-specs", "openspec-verify-change", "openspec-archive-change"];
+    let skills = ["openspec-propose", "openspec-explore", "openspec-apply-change", "openspec-update-change", "openspec-sync-specs", "openspec-verify-change", "openspec-continue-change", "openspec-archive-change"];
     let specIds = ["search", "users"];
     let specFailure = false;
     let projectConfig = "config.yaml";
@@ -465,7 +465,7 @@ function hostHtml(status = false) {
             }
             if (writeMode === "reject") { send({error: {code: "CLI_UNAVAILABLE", message: "Workflow write failed"}}, 503); return; }
             if (path === "/settings/workflows") {
-              const core = body.workflows.length === 6 && coreProfile.workflows.every(w => body.workflows.includes(w));
+              const core = body.workflows.length === coreProfile.workflows.length && coreProfile.workflows.every(w => body.workflows.includes(w));
               profile = {name: core ? "core" : "custom", workflows: body.workflows};
             }
             if (!["update-failed","missing","unverified"].includes(writeMode)) {
@@ -623,7 +623,7 @@ function hostHtml(status = false) {
             else if (createReply === "known-error") send({ error: { code: "BAD_GOAL", message: "Known rejection" } }, 400);
             else if (createReply === "duplicate") send({ error: { code: "CLI_FAILED", message: "Change '" + body.name + "' already exists", outcome: "unknown" } }, 409);
             else if (createReply === "unsupported-launcher") send({ error: { code: "CLI_UNSUPPORTED_LAUNCHER",
-              message: "This Windows launcher cannot safely pass a multiline Goal. OpenSpec was not started for this attempt. Use a recognised standard npm launcher or standalone OpenSpec, or deliberately submit a single-line Goal. Report this limitation via Settings > About > OpenChamber OpenSpec extension on GitHub > Issues. code=CLI_UNSUPPORTED_LAUNCHER reason=unsupported-multiline" } }, 422);
+              message: "This Windows launcher cannot safely pass a multiline Goal. OpenSpec was not started for this attempt. Use a recognised standard npm launcher or standalone OpenSpec, or deliberately submit a single-line Goal. Report this limitation via Settings > About > OpenChamber SuperSpec extension on GitHub > Issues. code=CLI_UNSUPPORTED_LAUNCHER reason=unsupported-multiline" } }, 422);
             else if (unknownCreate) send({ error: { code: "CLI_TIMEOUT", message: "Write outcome unknown", outcome: "unknown" } }, 504);
             else send({ root, change: body.name });
           };
@@ -1469,6 +1469,8 @@ test("List identity matches unchanged card modes and retains More in every prese
           assert.deepEqual(await panel.getByRole("menuitem").allTextContents(), [
             "Verify in current chat",
             "Verify in new chat",
+            "Continue in current chat",
+            "Continue in new chat",
             "Update in current chat",
             "Update in new chat",
           ]);
@@ -1522,7 +1524,7 @@ test("List keeps all eight native captions in one line with local panning and ke
       ["apply", "Apply", "progress", "verify"],
       ["update", "Update", "ready", "explore"],
       ["verify", "Verify", "complete", null],
-      ["archive", "Archive", "complete", "verify"],
+      ["archive", "Archive", "complete", "continue"],
     ]) {
       await page.evaluate(
         ({ workflow, secondary, stage }) => {
@@ -1843,7 +1845,7 @@ test("List defers first menu activation until owned reveal scroll and discards o
               outcome: null,
               items: [
                 {
-                  providerId: "openspec-board",
+                  providerId: "superspec-board",
                   id: "first-change",
                   title: "first-change",
                   url: "https://openspec.dev/docs/quickstart",
@@ -5961,8 +5963,8 @@ test("card and detail Primary and More expose matching stage workflows and desti
     for (const [stage, workflows] of [
       ["planning", ["Propose", "Explore"]],
       ["ready", ["Apply", "Update", "Explore"]],
-      ["progress", ["Apply", "Verify", "Update"]],
-      ["complete", ["Archive", "Verify"]],
+      ["progress", ["Apply", "Verify", "Continue", "Update"]],
+      ["complete", ["Archive", "Continue", "Verify"]],
     ]) {
       await page.evaluate((stage) => __stage("first-change", stage), stage);
       await panel.getByRole("button", { name: "Refresh", exact: true }).click();
@@ -6157,7 +6159,7 @@ test("Settings workflow checkboxes lock core, save optionals and refresh actions
     await page.waitForFunction(() => __completed.includes("/settings/telemetry"));
     assert.match(
       await dialog.innerText(),
-      /Choose the OpenSpec workflows your agents get. Applies to every project on this OpenChamber server./,
+      /Choose the SuperSpec workflows your agents get. Applies to every project on this OpenChamber server./,
     );
     const names = [
       "Propose change",
@@ -6191,7 +6193,7 @@ test("Settings workflow checkboxes lock core, save optionals and refresh actions
     assert.deepEqual(await dialog.locator("h2,h3,h4").allTextContents(), [
       "Settings",
       "Extension",
-      "OpenSpec",
+      "SuperSpec",
       "About",
     ]);
     assert.equal(await dialog.getByRole("group", { name: "Workflows", exact: true }).count(), 1);
@@ -6278,7 +6280,7 @@ test("Settings workflow checkboxes lock core, save optionals and refresh actions
       await dialog
         .getByRole("checkbox", { name: "Fast-forward", exact: true })
         .getAttribute("title"),
-      "Create all of a change's planning artefacts in one go",
+      "Create all SuperSpec planning artefacts in one go",
     );
     assert.ok(
       await dialog
@@ -6690,7 +6692,7 @@ test("profile observations cannot release or overwrite an independent telemetry 
           (path) => __completed.filter((p) => p === path).length === 1,
         ),
       );
-      const telemetry = dialog.getByRole("switch", { name: "OpenSpec telemetry", exact: true });
+      const telemetry = dialog.getByRole("switch", { name: "OpenSpec CLI telemetry", exact: true });
       await page.evaluate(() => __holdTelemetryWrites());
       await telemetry.click();
       assert.equal(await telemetry.isChecked(), false);
@@ -6865,7 +6867,7 @@ test("Sync joins the current post-write check when Refresh supersedes its awaite
             await page.evaluate(
               () =>
                 __requests.filter(
-                  (r) => r.path === "toast" && r.body.message === "OpenSpec skills synced.",
+                  (r) => r.path === "toast" && r.body.message === "SuperSpec skills synced.",
                 ).length,
             ),
             1,
@@ -7107,7 +7109,7 @@ test("held workflow completions do not reconcile into a replacement context", as
         await page.evaluate(() =>
           __requests.some(
             (r) =>
-              r.path === "toast" && /Workflows saved|OpenSpec skills synced/.test(r.body.message),
+              r.path === "toast" && /Workflows saved|SuperSpec skills synced/.test(r.body.message),
           ),
         ),
         false,
@@ -7523,7 +7525,9 @@ test("Project skills check failures retain properties and Sync success refreshes
     );
     assert.equal(
       await page.evaluate(() =>
-        __requests.some((r) => r.path === "toast" && /OpenSpec skills synced/.test(r.body.message)),
+        __requests.some(
+          (r) => r.path === "toast" && /SuperSpec skills synced/.test(r.body.message),
+        ),
       ),
       true,
     );
@@ -7558,7 +7562,7 @@ test("Settings never offers setup for existing roots with zero or partial skills
     );
     await panel.getByRole("button", { name: "Settings", exact: true }).click();
     assert.equal(
-      await panel.getByRole("button", { name: "Set up OpenSpec", exact: true }).count(),
+      await panel.getByRole("button", { name: "Set up SuperSpec", exact: true }).count(),
       0,
     );
     await panel.getByRole("button", { name: "Close settings", exact: true }).click();
@@ -7572,7 +7576,7 @@ test("Settings never offers setup for existing roots with zero or partial skills
     );
     await panel.getByRole("button", { name: "Settings", exact: true }).click();
     assert.equal(
-      await panel.getByRole("button", { name: "Set up OpenSpec", exact: true }).count(),
+      await panel.getByRole("button", { name: "Set up SuperSpec", exact: true }).count(),
       0,
     );
     assert.equal(
@@ -7610,14 +7614,15 @@ test("stage actions follow the configured and installed workflows, else the defa
   const defaults = {
     planning: ["propose", "explore"],
     ready: ["apply", "update", "explore"],
-    progress: ["apply", "verify", "update"],
-    complete: ["archive", "verify"],
+    progress: ["apply", "verify", "continue", "update"],
+    complete: ["archive", "continue", "verify"],
   };
   assert.deepEqual(offer(undefined), defaults);
   assert.deepEqual(offer(null), defaults);
   const core = ["propose", "explore", "apply", "update", "sync", "archive"];
   assert.deepEqual(offer({ name: "core", workflows: core }), {
-    ...defaults,
+    planning: ["propose", "explore"],
+    ready: ["apply", "update", "explore"],
     progress: ["apply", "update"],
     complete: ["archive"],
   });
@@ -7625,11 +7630,28 @@ test("stage actions follow the configured and installed workflows, else the defa
     "archive",
     "verify",
   ]);
+  assert.deepEqual(
+    offer({
+      name: "custom",
+      workflows: ["propose", "explore", "apply", "update", "sync", "archive", "verify", "continue"],
+    }),
+    {
+      ...defaults,
+      planning: ["propose", "continue", "explore"],
+    },
+  );
   assert.deepEqual(offer({ name: "custom", workflows: ["continue", "ff"] }).planning, [
     "ff",
     "continue",
   ]);
+  assert.deepEqual(offer({ name: "custom", workflows: ["continue", "ff"] }).progress, ["continue"]);
   assert.deepEqual(offer({ name: "custom", workflows: ["ff"] }).ready, defaults.ready);
+  assert.deepEqual(stageWorkflows("progress", null, { completedTasks: 2, totalTasks: 2 }), [
+    "continue",
+    "verify",
+    "apply",
+    "update",
+  ]);
 });
 
 test("Change and all board modes share the native More-primary gap when closed and open", async () => {
@@ -7744,8 +7766,8 @@ test("profile actions match card and detail, plan existing changes and preserve 
       await panel.getByRole("menuitem", { name: "Continue in current chat", exact: true }).click();
       await page.waitForFunction(() => __draft().includes("openspec-continue-change"));
       const next = await page.evaluate(() => __draft());
-      assert.match(next, /next ready planning artefact.*then stop/);
-      assert.match(next, /Do not create another change or implement code/);
+      assert.match(next, /finalize|next ready planning artefact/i);
+      assert.match(next, /Do not create another change or implement application code/);
       assert.match(next, /Goal: Read the proposal/);
     }
     assert.equal(
@@ -7777,11 +7799,11 @@ test("profile actions match card and detail, plan existing changes and preserve 
     await page.evaluate(() => __stage("first-change", "complete"));
     await panel.getByRole("button", { name: "Refresh", exact: true }).click();
     await card.getByRole("button", { name: "Archive", exact: true }).waitFor();
-    assert.equal(await card.getByRole("button", { name: "More", exact: true }).count(), 0);
+    assert.equal(await card.getByRole("button", { name: "More", exact: true }).count(), 1);
     await card.getByRole("button", { name: "first-change", exact: true }).click();
     assert.equal(
       await panel.locator(".detail").getByRole("button", { name: "More", exact: true }).count(),
-      0,
+      1,
     );
   });
 });
@@ -11257,7 +11279,7 @@ test("project workflow identity restores initial and repeated explicit reference
     const page = await browser.newPage();
     await page.goto(url + "?hold-ready");
     const item = {
-      providerId: "openspec-board",
+      providerId: "superspec-board",
       id: "project:specs:reference",
       title: "Generate project specs",
       url: "https://openspec.dev/docs/quickstart",
@@ -11299,7 +11321,7 @@ test(
       await panel.getByRole("button", { name: "first-change", exact: true }).waitFor();
       await page.evaluate(() => {
         __item({
-          providerId: "openspec-board",
+          providerId: "superspec-board",
           id: "project:specs:reference",
           title: "Specs",
           url: "https://openspec.dev/docs/quickstart",
@@ -11473,7 +11495,7 @@ test("settings unknown telemetry outcomes reconcile once without retry or board 
     await page.goto(url);
     const panel = page.frameLocator("iframe");
     await panel.getByRole("button", { name: "Settings", exact: true }).click();
-    const telemetry = panel.getByRole("switch", { name: "OpenSpec telemetry", exact: true });
+    const telemetry = panel.getByRole("switch", { name: "OpenSpec CLI telemetry", exact: true });
     await page.waitForFunction(() => __requests.some((r) => r.path === "/settings/version"));
     const before = await page.evaluate(() => __requests.length);
     await page.evaluate(() => __unknownSettings());
@@ -11485,7 +11507,7 @@ test("settings unknown telemetry outcomes reconcile once without retry or board 
         ).length === 2,
     );
     await panel
-      .locator('button[role="switch"][aria-label="OpenSpec telemetry"]:not(:disabled)')
+      .locator('button[role="switch"][aria-label="OpenSpec CLI telemetry"]:not(:disabled)')
       .waitFor();
     assert.equal(await telemetry.isChecked(), false);
     const requests = await page.evaluate((n) => __requests.slice(n), before);
@@ -11514,7 +11536,7 @@ test("settings unresolved unknown telemetry writes stay unavailable until fresh 
         __unknownSettings();
         __settingsReadFailure(true);
       });
-      const control = panel.getByRole("switch", { name: "OpenSpec telemetry", exact: true });
+      const control = panel.getByRole("switch", { name: "OpenSpec CLI telemetry", exact: true });
       await control.click();
       await page.waitForFunction(() =>
         __requests.some((r) => r.path === "toast" && /Outcome.*unresolved/i.test(r.body.message)),
@@ -11524,7 +11546,7 @@ test("settings unresolved unknown telemetry writes stay unavailable until fresh 
       await panel.getByRole("button", { name: "Close settings", exact: true }).click();
       await panel.getByRole("button", { name: "Settings", exact: true }).click();
       await panel
-        .locator('button[role="switch"][aria-label="OpenSpec telemetry"]:not(:disabled)')
+        .locator('button[role="switch"][aria-label="OpenSpec CLI telemetry"]:not(:disabled)')
         .waitFor();
       assert.equal(await control.isChecked(), false);
       await page.close();
@@ -11539,7 +11561,7 @@ test("settings unresolved unknown telemetry writes stay unavailable until fresh 
         __unknownSettings();
         __holdSettingsReads();
       });
-      const control = panel.getByRole("switch", { name: "OpenSpec telemetry", exact: true });
+      const control = panel.getByRole("switch", { name: "OpenSpec CLI telemetry", exact: true });
       await control.click();
       await page.waitForFunction(
         () =>
@@ -11568,7 +11590,9 @@ test("settings unresolved unknown telemetry writes stay unavailable until fresh 
             ?.value === "9.9.9",
       );
       assert.equal(
-        await panel.getByRole("switch", { name: "OpenSpec telemetry", exact: true }).isChecked(),
+        await panel
+          .getByRole("switch", { name: "OpenSpec CLI telemetry", exact: true })
+          .isChecked(),
         true,
       );
       await page.evaluate(() => __releaseOneSettingsRead(0));
@@ -11579,7 +11603,9 @@ test("settings unresolved unknown telemetry writes stay unavailable until fresh 
             new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
         );
       assert.equal(
-        await panel.getByRole("switch", { name: "OpenSpec telemetry", exact: true }).isChecked(),
+        await panel
+          .getByRole("switch", { name: "OpenSpec CLI telemetry", exact: true })
+          .isChecked(),
         true,
       );
       assert.equal(
@@ -12087,7 +12113,7 @@ test("presentation footer keeps equal 12px control gaps and an external separato
     await footer.getByRole("button", { name: "Apply", exact: true }).click();
     await page.waitForFunction(() =>
       __draft().startsWith(
-        'Use your skill tool to load and invoke the openspec-apply-change skill for OpenSpec change "first-change".',
+        'Use your skill tool to load and invoke the openspec-apply-change skill for SuperSpec change "first-change".',
       ),
     );
     await page.evaluate(() => __edit("Completed"));
@@ -12260,7 +12286,7 @@ test("Apply native menu dismisses without dispatch and prepares current-chat dra
     await page.waitForFunction(() => __requests.some((r) => r.path === "compose"));
     assert.match(
       await page.evaluate(() => __draft()),
-      /^Use your skill tool to load and invoke the openspec-apply-change skill for OpenSpec change "first-change"\./,
+      /^Use your skill tool to load and invoke the openspec-apply-change skill for SuperSpec change "first-change"\./,
     );
     await panel.getByRole("button", { name: "first-change", exact: true }).click();
     await panel
@@ -12307,7 +12333,7 @@ test("new-worktree Apply delegates a path-free first message and opens only afte
     assert.equal(start.navigation, "preserve");
     assert.match(
       start.text,
-      /^Use your skill tool to load and invoke the openspec-apply-change skill for OpenSpec change "first-change"\./,
+      /^Use your skill tool to load and invoke the openspec-apply-change skill for SuperSpec change "first-change"\./,
     );
     assert.doesNotMatch(start.text, /\/tmp\/|copy|symlink/);
     assert.equal(await page.evaluate(() => __draft()), "Earlier draft");
@@ -12999,7 +13025,7 @@ test("archive all submits one completed-only prompt and preserves rail/page fres
       assert.equal(launch.body.navigation, "preserve");
       assert.equal(launch.body.worktree, undefined);
       assert.equal(launch.body.projectId, undefined);
-      assert.equal(launch.body.providerId, "openspec-board");
+      assert.equal(launch.body.providerId, "superspec-board");
       assert.ok(launch.body.text.length < 16000);
       for (const pattern of [
         /openspec list --json/,
@@ -14489,9 +14515,9 @@ test("safe creation refreshes the board and prompts stay unsent", async () => {
     );
     assert.match(
       prompt.text,
-      /^Use your skill tool to load and invoke the openspec-apply-change skill for OpenSpec change "created-change"\.\n\nComplete all remaining tasks/,
+      /^Use your skill tool to load and invoke the openspec-apply-change skill for SuperSpec change "created-change"\.\n\nFollow SuperSpec apply/,
     );
-    assert.match(prompt.text, /all tasks are complete and verification passes/);
+    assert.match(prompt.text, /subagent-driven-development|using-git-worktrees|apply\.md/);
     assert.doesNotMatch(prompt.text, /\/tmp\/fixture-project/);
     assert.equal(prompt.mode, "replace");
     await page.close();
@@ -14521,11 +14547,11 @@ test("a fresh-chat draft receives replacement composition without sending or sta
     }));
     assert.match(
       result.draft,
-      /^Use your skill tool to load and invoke the openspec-apply-change skill for OpenSpec change "first-change"\.\n1 of 2 tasks complete\./,
+      /^Use your skill tool to load and invoke the openspec-apply-change skill for SuperSpec change "first-change"\.\n1 of 2 tasks complete\./,
     );
     assert.match(result.draft, /Pick up where implementation left off/);
-    assert.match(result.draft, /verify the implementation against its change artefacts/);
-    assert.match(result.draft, /Resolve any issues found and verify again/);
+    assert.match(result.draft, /Follow SuperSpec apply/);
+    assert.match(result.draft, /subagent-driven-development|using-git-worktrees/);
     assert.match(
       result.draft,
       /If blocked, report the blocker rather than marking unfinished work complete/,
@@ -14682,10 +14708,10 @@ test("planning, ready and complete actions prepare the appropriate unsent compos
       .click();
     await page.waitForFunction(() =>
       __draft().startsWith(
-        'Use your skill tool to load and invoke the openspec-apply-change skill for OpenSpec change "second-change".',
+        'Use your skill tool to load and invoke the openspec-apply-change skill for SuperSpec change "second-change".',
       ),
     );
-    assert.match(await page.evaluate(() => __draft()), /Complete all remaining tasks/);
+    assert.match(await page.evaluate(() => __draft()), /Follow SuperSpec apply/);
     assert.doesNotMatch(await page.evaluate(() => __draft()), /tasks complete\./);
     assert.doesNotMatch(await page.evaluate(() => __draft()), /\/tmp\/fixture-project/);
     await page.evaluate(() => __edit("new text"));
@@ -14700,7 +14726,7 @@ test("planning, ready and complete actions prepare the appropriate unsent compos
     await page.waitForFunction(() => __draft().includes("openspec-verify-change"));
     assert.match(
       await page.evaluate(() => __draft()),
-      /^Use your skill tool to load and invoke the openspec-verify-change skill for OpenSpec change "first-change"\./,
+      /^Use your skill tool to load and invoke the openspec-verify-change skill for SuperSpec change "first-change"\./,
     );
     assert.doesNotMatch(await page.evaluate(() => __draft()), /\/tmp\/fixture-project/);
     await page.evaluate(() => __readiness("pending"));
@@ -14714,7 +14740,7 @@ test("planning, ready and complete actions prepare the appropriate unsent compos
     await page.waitForFunction(() => __draft().includes("openspec-propose"));
     assert.match(
       await page.evaluate(() => __draft()),
-      /^Use your skill tool to load and invoke the openspec-propose skill for OpenSpec change "first-change" \(existing change\)\.\nGoal: Read the proposal\n\nInspect/,
+      /^Use your skill tool to load and invoke the openspec-propose skill for SuperSpec change "first-change" \(existing change\)\.\nGoal: Read the proposal\n\nInspect/,
     );
     assert.doesNotMatch(await page.evaluate(() => __draft()), /\/tmp\/fixture-project/);
     assert.equal(
@@ -14748,7 +14774,7 @@ test("propose preserves goals and conditionally records a missing goal without s
       const draft = await page.evaluate(() => __draft());
       assert.ok(
         draft.startsWith(
-          `Use your skill tool to load and invoke the openspec-propose skill for OpenSpec change "first-change" (existing change).${goal?.trim() ? `\nGoal: ${goal}` : ""}\n\n`,
+          `Use your skill tool to load and invoke the openspec-propose skill for SuperSpec change "first-change" (existing change).${goal?.trim() ? `\nGoal: ${goal}` : ""}\n\n`,
         ),
       );
       assert.match(draft, /Inspect .*status and current metadata/);
@@ -14758,7 +14784,7 @@ test("propose preserves goals and conditionally records a missing goal without s
       assert.match(draft, /Ask the user for clarification if the goal is unclear/);
       assert.match(
         draft,
-        /complete missing planning artefacts using OpenSpec's artefact instructions/,
+        /Finish SuperSpec planning for this existing scaffold|brainstorm\.md|writing-plans/,
       );
       assert.match(draft, /Do not create another change or implement code/);
       assert.match(draft, /If the skill requires new-change creation, explain the conflict/);
@@ -14823,7 +14849,7 @@ test("explore is a secondary, unsent goal-aware action in Planning and Ready", a
         assert.match(await page.evaluate(() => __draft()), /first-change.*Read the proposal/s);
         assert.match(
           await page.evaluate(() => __draft()),
-          /^Use your skill tool to load and invoke the openspec-explore skill for OpenSpec change "first-change"\.\nGoal: Read the proposal\n\nInvestigate/,
+          /^Use your skill tool to load and invoke the openspec-explore skill for SuperSpec change "first-change"\.\nGoal: Read the proposal\n\nInvestigate/,
         );
         assert.match(
           await page.evaluate(() => __draft()),
@@ -14870,7 +14896,7 @@ test("board bottom bar keeps Settings, Help, Refresh, Archive all and New change
         await actions.evaluateAll((buttons) =>
           buttons.map((button) => button.getAttribute("aria-label") || button.textContent.trim()),
         ),
-        ["Settings", "OpenSpec quickstart", "Refresh", "Archive all", "New change"],
+        ["Settings", "SuperSpec quickstart", "Refresh", "Archive all", "New change"],
       );
       assert.deepEqual(
         await actions.evaluateAll((buttons) => buttons.map((button) => button.dataset.variant)),
@@ -15040,9 +15066,9 @@ test("circled quickstart help is available only on the board", async () => {
     const page = await browser.newPage({ viewport: { width: 320, height: 700 } });
     await page.goto(url);
     const panel = page.frameLocator("iframe");
-    const help = panel.getByRole("button", { name: "OpenSpec quickstart" });
+    const help = panel.getByRole("button", { name: "SuperSpec quickstart" });
     await help.waitFor();
-    assert.equal(await help.getAttribute("title"), "OpenSpec quickstart");
+    assert.equal(await help.getAttribute("title"), "SuperSpec quickstart");
     await help.focus();
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => __requests.some((r) => r.path === "open-url"));
@@ -15050,7 +15076,7 @@ test("circled quickstart help is available only on the board", async () => {
     assert.equal(
       await panel
         .locator(".detail-toolbar")
-        .getByRole("button", { name: "OpenSpec quickstart" })
+        .getByRole("button", { name: "SuperSpec quickstart" })
         .count(),
       0,
     );
@@ -15675,7 +15701,7 @@ test("completed board and detail independently prepare Verify and Archive withou
     await page.waitForFunction(() => __draft().includes("openspec-archive-change"));
     assert.match(
       await page.evaluate(() => __draft()),
-      /^Use your skill tool to load and invoke the openspec-archive-change skill for OpenSpec change "first-change"\./,
+      /^Use your skill tool to load and invoke the openspec-archive-change skill for SuperSpec change "first-change"\./,
     );
     assert.doesNotMatch(await page.evaluate(() => __draft()), /\/tmp\/fixture-project/);
     assert.equal(await card.getByRole("button", { name: "More", exact: true }).isEnabled(), true);
@@ -15718,7 +15744,7 @@ test("completed board and detail independently prepare Verify and Archive withou
     await page.waitForFunction(() => __draft().includes("openspec-verify-change"));
     assert.match(
       await page.evaluate(() => __draft()),
-      /^Use your skill tool to load and invoke the openspec-verify-change skill for OpenSpec change "first-change"\./,
+      /^Use your skill tool to load and invoke the openspec-verify-change skill for SuperSpec change "first-change"\./,
     );
     assert.equal(
       await panel.getByRole("button", { name: "Archive", exact: true }).isEnabled(),
@@ -16013,7 +16039,7 @@ test("board native standalone utilities stay compact when errors are reported as
     );
     assert.deepEqual(await panel.locator(".board-shell .view-footer").boundingBox(), before);
     assert.equal(await panel.getByRole("alert").count(), 0);
-    for (const name of ["Settings", "OpenSpec quickstart", "Refresh"]) {
+    for (const name of ["Settings", "SuperSpec quickstart", "Refresh"]) {
       assert.equal(
         await panel.getByRole("button", { name, exact: true }).getAttribute("data-variant"),
         "ghost",
@@ -17495,7 +17521,7 @@ test("shared bars keep utilities and actions outside the scrolling board and det
         .evaluateAll((buttons) =>
           buttons.map((button) => button.getAttribute("aria-label") || button.textContent),
         ),
-      ["Settings", "OpenSpec quickstart", "Refresh"],
+      ["Settings", "SuperSpec quickstart", "Refresh"],
     );
     assert.deepEqual(await panel.locator(".board-shell .view-actions button").allTextContents(), [
       "Archive all",
@@ -17690,7 +17716,7 @@ test("workflows retain current and new-chat launches with worktrees only for App
       const attachment = await page.evaluate(
         () => __requests.filter((item) => item.path === "attach").at(-1).body,
       );
-      assert.equal(attachment.providerId, "openspec-board");
+      assert.equal(attachment.providerId, "superspec-board");
       assert.equal(attachment.id, "first-change");
       assert.equal(attachment.data.change, "first-change");
       await card.getByRole("button", { name: "More", exact: true }).click();
@@ -17699,7 +17725,7 @@ test("workflows retain current and new-chat launches with worktrees only for App
       const chat = await page.evaluate(
         () => __requests.filter((item) => item.path === "start-session").at(-1).body,
       );
-      assert.equal(chat.providerId, "openspec-board");
+      assert.equal(chat.providerId, "superspec-board");
       assert.equal(chat.worktree, undefined);
       assert.match(chat.text, /openspec-verify-change/);
       assert.deepEqual(chat.data, attachment.data);
@@ -18261,14 +18287,14 @@ test("settings retain tooltip preference, revert failed telemetry and display co
     await panel.getByRole("button", { name: "Settings", exact: true }).click();
     await panel.locator(".about-alert code").waitFor();
     await page.evaluate(() => __telemetryFailure());
-    await panel.getByRole("switch", { name: "OpenSpec telemetry", exact: true }).click();
+    await panel.getByRole("switch", { name: "OpenSpec CLI telemetry", exact: true }).click();
     await page.waitForFunction(() =>
       __requests.some(
         (r) => r.path === "toast" && r.body.message.includes("Telemetry write failed"),
       ),
     );
     assert.equal(
-      await panel.getByRole("switch", { name: "OpenSpec telemetry", exact: true }).isChecked(),
+      await panel.getByRole("switch", { name: "OpenSpec CLI telemetry", exact: true }).isChecked(),
       true,
     );
     for (const command of [
@@ -18370,13 +18396,13 @@ test("a missing OpenSpec root returns retained Project and Change views to the s
         .locator('.board-shell button[aria-label="Refresh"][aria-busy="false"]')
         .waitFor({ state: "attached" });
       assert.equal(await panel.locator(".board-shell").isVisible(), true, view);
-      await panel.getByRole("alert").filter({ hasText: "OpenSpec is not set up" }).waitFor();
+      await panel.getByRole("alert").filter({ hasText: "SuperSpec is not set up" }).waitFor();
       assert.equal(
         await panel.getByRole("button", { name: "New change", exact: true }).isDisabled(),
         true,
       );
       await panel.getByRole("button", { name: "Settings", exact: true }).click();
-      await panel.getByRole("button", { name: "Set up OpenSpec", exact: true }).waitFor();
+      await panel.getByRole("button", { name: "Set up SuperSpec", exact: true }).waitFor();
       assert.equal(await page.evaluate(() => __requests.some((r) => r.path === "/setup")), false);
       await page.close();
     }
@@ -18393,7 +18419,7 @@ test("setup refuses a root that appears before confirmation without retrying ini
       __noRoot();
       __directory("/empty");
     });
-    const setupWarning = panel.getByRole("alert").filter({ hasText: "OpenSpec is not set up" });
+    const setupWarning = panel.getByRole("alert").filter({ hasText: "SuperSpec is not set up" });
     await setupWarning.waitFor();
     const setupGlyph = await setupWarning
       .locator(".oc-sdk-banner-title svg path")
@@ -18408,9 +18434,9 @@ test("setup refuses a root that appears before confirmation without retrying ini
       });
     assert.deepEqual(setupGlyph, { fill: "none", outlined: true, width: 20, height: 18 });
     await panel.getByRole("button", { name: "Settings", exact: true }).click();
-    await panel.getByRole("button", { name: "Set up OpenSpec", exact: true }).click();
+    await panel.getByRole("button", { name: "Set up SuperSpec", exact: true }).click();
     await page.evaluate(() => __rootAppeared());
-    const dialog = panel.getByRole("dialog", { name: "Set up OpenSpec?", exact: true });
+    const dialog = panel.getByRole("dialog", { name: "Set up SuperSpec?", exact: true });
     await dialog.getByRole("button", { name: "Set up", exact: true }).click();
     await page.waitForFunction(() =>
       __requests.some(
@@ -18427,14 +18453,14 @@ test("setup refuses a root that appears before confirmation without retrying ini
     await page.waitForFunction(() => __completed.filter((p) => p === "/changes").length === 3);
     await panel.getByRole("button", { name: "Settings", exact: true }).click();
     assert.equal(
-      await panel.getByRole("button", { name: "Set up OpenSpec", exact: true }).count(),
+      await panel.getByRole("button", { name: "Set up SuperSpec", exact: true }).count(),
       0,
     );
     await panel.getByRole("button", { name: "Close settings", exact: true }).click();
     await page.evaluate(() => __directory(null));
     await panel.getByRole("button", { name: "Settings", exact: true }).click();
     assert.equal(
-      await panel.getByRole("button", { name: "Set up OpenSpec", exact: true }).count(),
+      await panel.getByRole("button", { name: "Set up SuperSpec", exact: true }).count(),
       0,
     );
   });
@@ -18456,7 +18482,7 @@ test("setup confirms, reconciles an unknown outcome once and accepts synced core
       __requests.some((item) => item.path === "/changes" && item.body.directory === "/empty"),
     );
     assert.equal(
-      await panel.getByRole("button", { name: "Set up OpenSpec", exact: true }).count(),
+      await panel.getByRole("button", { name: "Set up SuperSpec", exact: true }).count(),
       0,
     );
     assert.equal(
@@ -18464,20 +18490,20 @@ test("setup confirms, reconciles an unknown outcome once and accepts synced core
       0,
     );
     await page.evaluate(() => __releaseListing());
-    await panel.getByRole("alert").filter({ hasText: "OpenSpec is not set up" }).waitFor();
+    await panel.getByRole("alert").filter({ hasText: "SuperSpec is not set up" }).waitFor();
     await panel.getByRole("button", { name: "Settings", exact: true }).click();
-    await panel.getByRole("button", { name: "Set up OpenSpec", exact: true }).waitFor();
+    await panel.getByRole("button", { name: "Set up SuperSpec", exact: true }).waitFor();
     assert.equal(
-      await panel.getByRole("button", { name: "Set up OpenSpec", exact: true }).count(),
+      await panel.getByRole("button", { name: "Set up SuperSpec", exact: true }).count(),
       1,
     );
-    await panel.getByRole("button", { name: "Set up OpenSpec", exact: true }).click();
+    await panel.getByRole("button", { name: "Set up SuperSpec", exact: true }).click();
     assert.match(
-      await panel.getByRole("dialog", { name: "Set up OpenSpec?", exact: true }).textContent(),
+      await panel.getByRole("dialog", { name: "Set up SuperSpec?", exact: true }).textContent(),
       /install OpenCode skills/,
     );
     assert.match(
-      await panel.getByRole("dialog", { name: "Set up OpenSpec?", exact: true }).textContent(),
+      await panel.getByRole("dialog", { name: "Set up SuperSpec?", exact: true }).textContent(),
       /for your account/,
     );
     await panel.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -18486,7 +18512,7 @@ test("setup confirms, reconciles an unknown outcome once and accepts synced core
       0,
     );
     await panel.getByRole("button", { name: "Settings", exact: true }).click();
-    await panel.getByRole("button", { name: "Set up OpenSpec", exact: true }).click();
+    await panel.getByRole("button", { name: "Set up SuperSpec", exact: true }).click();
     await panel.getByRole("button", { name: "Set up", exact: true }).click();
     await page.waitForFunction(() =>
       __requests.some((r) => r.path === "/project/skills" && r.body.directory === "/empty"),
@@ -18513,7 +18539,7 @@ test("setup confirms, reconciles an unknown outcome once and accepts synced core
       ),
     );
     assert.equal(
-      await panel.getByRole("button", { name: "Set up OpenSpec", exact: true }).isVisible(),
+      await panel.getByRole("button", { name: "Set up SuperSpec", exact: true }).isVisible(),
       false,
     );
     await page.close();
@@ -18983,9 +19009,9 @@ test("settings work without OpenSpec and disable only CLI controls without a sel
       __directory("/empty");
       __updateCommand(null, "offline");
     });
-    await panel.getByRole("alert").filter({ hasText: "OpenSpec is not set up" }).waitFor();
+    await panel.getByRole("alert").filter({ hasText: "SuperSpec is not set up" }).waitFor();
     await panel.getByRole("button", { name: "Settings", exact: true }).click();
-    await panel.getByRole("button", { name: "Set up OpenSpec", exact: true }).waitFor();
+    await panel.getByRole("button", { name: "Set up SuperSpec", exact: true }).waitFor();
     await panel.getByText("The update check failed.", { exact: true }).waitFor();
     const updateGlyph = await panel
       .locator(".about-alert .oc-sdk-banner-title svg path")
@@ -19009,7 +19035,7 @@ test("settings work without OpenSpec and disable only CLI controls without a sel
     );
     await page.evaluate(() => __directory(null));
     assert.equal(
-      await panel.getByRole("switch", { name: "OpenSpec telemetry", exact: true }).isDisabled(),
+      await panel.getByRole("switch", { name: "OpenSpec CLI telemetry", exact: true }).isDisabled(),
       true,
     );
     assert.equal(
@@ -19822,7 +19848,7 @@ test("Settings About uses disabled fields and label-row GitHub buttons with nati
     await page.evaluate(() => __fontSize("14px"));
     for (const [name, value] of [
       ["OpenSpec CLI", "2.0.0"],
-      ["OpenChamber OpenSpec extension", extensionVersion],
+      ["OpenChamber SuperSpec extension", extensionVersion],
     ]) {
       const input = dialog.getByRole("textbox", { name, exact: true });
       assert.equal(await input.isDisabled(), true);
@@ -19833,8 +19859,8 @@ test("Settings About uses disabled fields and label-row GitHub buttons with nati
     for (const [name, url] of [
       ["OpenSpec CLI on GitHub", "https://github.com/Fission-AI/OpenSpec"],
       [
-        "OpenChamber OpenSpec extension on GitHub",
-        "https://github.com/jaythomasonprojects/openchamber-openspec",
+        "OpenChamber SuperSpec extension on GitHub",
+        "https://github.com/naranor/openchamber-superspec",
       ],
     ]) {
       const link = dialog.getByRole("button", { name, exact: true });
