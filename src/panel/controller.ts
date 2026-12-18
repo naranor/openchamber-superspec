@@ -542,7 +542,7 @@ export function mountController(host: HostClient, appRoot: HTMLElement): () => v
       unavailableIds.has(change.id) ||
       !current ||
       current.stage !== change.stage ||
-      !stageWorkflows(current.stage, availableWorkflows(skills)).includes(workflow) ||
+      !stageWorkflows(current.stage, availableWorkflows(skills), current).includes(workflow) ||
       !workflowDestinations(workflow).includes(destination)
     )
       return;
@@ -607,7 +607,9 @@ export function mountController(host: HostClient, appRoot: HTMLElement): () => v
             (item) =>
               item.id === target.change.id &&
               item.stage === target.change.stage &&
-              stageWorkflows(item.stage, availableWorkflows(skills)).includes(target.workflow),
+              stageWorkflows(item.stage, availableWorkflows(skills), item).includes(
+                target.workflow,
+              ),
           ));
     worktreePending.add(key);
     render();
@@ -1107,7 +1109,7 @@ export function mountController(host: HostClient, appRoot: HTMLElement): () => v
       const result = await host.startSession({
         providerId: PANEL_ID,
         id: "archive-all",
-        title: "Archive completed OpenSpec changes",
+        title: "Archive completed SuperSpec changes",
         url: "https://openspec.dev/docs/quickstart",
         navigation: "preserve",
         text: archiveAllPrompt,

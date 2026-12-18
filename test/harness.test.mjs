@@ -68,7 +68,7 @@ test("panel and integration setup release their servers when Chromium is missing
         exec(process.execPath, ["--test", `--test-name-pattern=${name}`, file], {
           cwd: new URL("..", import.meta.url),
           env: { ...env, PLAYWRIGHT_BROWSERS_PATH: browserPath },
-          timeout: 20_000,
+          timeout: 90_000,
           maxBuffer: 4 * 1024 * 1024,
         }),
         (error) => {

@@ -21,7 +21,10 @@ import {
 } from "./cli.js";
 
 const MAX_BODY_BYTES = 64_000;
-const REQUEST_TIMEOUT_MS = 15_000;
+const REQUEST_TIMEOUT_MS = 30_000;
+/** Setup/sync/workflows run init/update plus SuperSpec schema install and config writes. */
+const LONG_REQUEST_TIMEOUT_MS = 60_000;
+const LONG_REQUEST_PATHS = new Set(["/setup", "/project/sync", "/settings/workflows"]);
 
 function send(
   response: ServerResponse,
@@ -100,7 +103,10 @@ export function createOpenSpecService(
     let mutationDispatched = false;
     try {
       const path = new URL(request.url, "http://localhost").pathname;
-      const deadline = Date.now() + (options.timeoutMs ?? REQUEST_TIMEOUT_MS);
+      const deadline =
+        Date.now() +
+        (options.timeoutMs ??
+          (LONG_REQUEST_PATHS.has(path) ? LONG_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS));
       const beforeMutation = () => {
         if (Date.now() >= deadline)
           throw serviceError("CLI_TIMEOUT", "OpenSpec request timed out.", 504);

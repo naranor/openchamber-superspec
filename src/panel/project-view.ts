@@ -172,11 +172,11 @@ export function mountProjectView(
         result.status !== "updated"
           ? result.message
           : stillMissing
-            ? "Expected OpenSpec skills are still missing."
+            ? "Expected SuperSpec skills are still missing."
             : outOfDate
-              ? "OpenSpec skills are still out of sync."
+              ? "SuperSpec skills are still out of sync."
               : null;
-      callbacks.notify(syncIssue ? "error" : "success", syncIssue ?? "OpenSpec skills synced.");
+      callbacks.notify(syncIssue ? "error" : "success", syncIssue ?? "SuperSpec skills synced.");
     } catch (caught) {
       if (!current()) return;
       syncIssue = caught instanceof Error ? caught.message : "Skills could not be verified.";
@@ -298,7 +298,7 @@ export function mountProjectView(
       noSkills
         ? "No OpenSpec skills found. OpenSpec update cannot install skills when no tools or skills are configured."
         : "",
-      missing.length ? `Missing OpenSpec skills: ${missing.join(", ")}.` : "",
+      missing.length ? `Missing SuperSpec workflow skills: ${missing.join(", ")}.` : "",
       outOfSync && locations
         ? `Skills are out of sync with the workflows or CLI version. Sync updates ${locations}.`
         : "",

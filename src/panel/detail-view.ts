@@ -40,10 +40,15 @@ const tones = {
   complete: "success",
 } as const;
 const artifactLabels: Record<string, string> = {
+  brainstorm: "Brainstorm",
   proposal: "Proposal",
   specs: "Specs",
   design: "Design",
   tasks: "Tasks",
+  plan: "Plan",
+  apply: "Apply",
+  verify: "Verify",
+  finalize: "Finalize",
 };
 const readiness = {
   done: "Written",
@@ -216,6 +221,8 @@ export function mountDetailView(
           pending: state.pending,
           action: state.primaryAction,
           available: state.available,
+          completedTasks: state.change.completedTasks,
+          totalTasks: state.change.totalTasks,
         });
       actionRoot.hidden = !!state.archived;
       deleteRoot.hidden = !!state.archived;

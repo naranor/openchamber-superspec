@@ -1,4 +1,4 @@
-# OpenChamber – OpenSpec extension
+# OpenChamber – SuperSpec extension
 
 ## Setup and verification
 
