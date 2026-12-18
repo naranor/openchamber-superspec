@@ -26,3 +26,28 @@ test("stage derivation keeps empty task sets ready and includes skipped custom d
     "planning",
   );
 });
+
+test("unsettled SuperSpec finalize keeps the change in progress after tasks complete", () => {
+  const change = {
+    id: "feature",
+    goal: null,
+    artifacts: [
+      { id: "plan", status: "done", requires: [], outputPath: "plan.md" },
+      { id: "finalize", status: "ready", requires: ["verify"], outputPath: "finalize.md" },
+      { id: "verify", status: "done", requires: ["apply"], outputPath: "verify.md" },
+    ],
+    applyRequires: ["plan"],
+    completedTasks: 3,
+    totalTasks: 3,
+  };
+  assert.equal(deriveChange(change).stage, "progress");
+  assert.equal(
+    deriveChange({
+      ...change,
+      artifacts: change.artifacts.map((artifact) =>
+        artifact.id === "finalize" ? { ...artifact, status: "done" } : artifact,
+      ),
+    }).stage,
+    "complete",
+  );
+});

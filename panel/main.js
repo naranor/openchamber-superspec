@@ -2828,16 +2828,19 @@ ${GUEST_UI_LOOK_CSS}`;
     change.applyRequires.forEach(visit);
     return required;
   }
+  function isSettled(artifact) {
+    return artifact?.status === "done" || artifact?.status === "skipped";
+  }
   function deriveChange(change) {
     const required = requiredArtifactIds(change);
     const applicable = change.artifacts.filter((artifact) => required.has(artifact.id));
-    const completedArtifacts = applicable.filter(
-      (artifact) => artifact.status === "done" || artifact.status === "skipped"
-    ).length;
-    const pendingCondition = applicable.some(
-      (artifact) => artifact.status !== "done" && artifact.status !== "skipped"
-    );
-    const stage = pendingCondition ? "planning" : change.totalTasks === 0 || change.completedTasks === 0 ? "ready" : change.completedTasks === change.totalTasks ? "complete" : "progress";
+    const completedArtifacts = applicable.filter((artifact) => isSettled(artifact)).length;
+    const pendingCondition = applicable.some((artifact) => !isSettled(artifact));
+    const byId = new Map(change.artifacts.map((artifact) => [artifact.id, artifact]));
+    const finalize = byId.get("finalize");
+    const closeoutPending = !!finalize && !isSettled(finalize);
+    const tasksDone = change.totalTasks > 0 && change.completedTasks === change.totalTasks;
+    const stage = pendingCondition ? "planning" : change.totalTasks === 0 || change.completedTasks === 0 ? "ready" : !tasksDone || closeoutPending ? "progress" : "complete";
     return {
       ...change,
       stage,
@@ -2873,6 +2876,7 @@ ${GUEST_UI_LOOK_CSS}`;
   var configSkills = ["openspec-create-config", "openspec-update-config"];
   var discoveredSkills = [...workflowSkills, ...configSkills];
   var coreWorkflows = ["propose", "explore", "apply", "update", "sync", "archive"];
+  var superspecWorkflows = [...coreWorkflows, "verify", "continue"];
   var workflowSkillNames = {
     propose: "openspec-propose",
     explore: "openspec-explore",
@@ -3619,11 +3623,12 @@ ${GUEST_UI_LOOK_CSS}`;
   ];
   var stageLabel = (stage) => stages.find((item) => item.id === stage).label;
   var workflowDestinations = (workflow) => workflow === "apply" ? ["current", "chat", "worktree"] : ["current", "chat"];
+  var progressCloseout = ["continue", "verify", "apply", "update"];
   var workflows = {
     planning: ["propose", "explore"],
     ready: ["apply", "update", "explore"],
-    progress: ["apply", "verify", "update"],
-    complete: ["archive", "verify"]
+    progress: ["apply", "verify", "continue", "update"],
+    complete: ["archive", "continue", "verify"]
   };
   var candidates = {
     planning: ["propose", "ff", "continue", "explore"],
@@ -3650,10 +3655,17 @@ ${GUEST_UI_LOOK_CSS}`;
       )
     );
   }
-  function stageWorkflows(stage, available) {
-    if (!available) return workflows[stage];
-    const offered = candidates[stage].filter((workflow) => available.has(workflow));
-    return offered.length ? offered : workflows[stage];
+  function defaultsFor(stage, context) {
+    if (stage === "progress" && context && (context.totalTasks ?? 0) > 0 && context.completedTasks === context.totalTasks)
+      return progressCloseout;
+    return workflows[stage];
+  }
+  function stageWorkflows(stage, available, context) {
+    const fallback = defaultsFor(stage, context);
+    if (!available) return fallback;
+    const pool = stage === "planning" ? candidates.planning : fallback;
+    const offered = pool.filter((workflow) => available.has(workflow));
+    return offered.length ? offered : fallback;
   }
 
   // src/panel/tooltips.ts
@@ -3825,7 +3837,7 @@ ${GUEST_UI_LOOK_CSS}`;
         opened = null;
         if (!captured || !state || state.disabled || state.pending || captured.id !== state.id || captured.stage !== state.stage)
           return;
-        const intent = stageWorkflows(captured.stage, captured.available).slice(1).flatMap(
+        const intent = stageWorkflows(captured.stage, captured.available, captured).slice(1).flatMap(
           (workflow) => workflowDestinations(workflow).map(
             (destination) => `${workflow}:${destination}`
           )
@@ -3903,7 +3915,7 @@ ${GUEST_UI_LOOK_CSS}`;
       update(next) {
         deferred = null;
         state = next;
-        const offered = stageWorkflows(next.stage, next.available);
+        const offered = stageWorkflows(next.stage, next.available, next);
         const order = offered.slice(0, 1);
         const hasMore = offered.length > 1;
         if (!hasMore) moreRoot.remove();
@@ -3986,8 +3998,8 @@ ${GUEST_UI_LOOK_CSS}`;
     root2.className = "help-control icon-control";
     const handle = mountButton(root2, { label: "", variant: "ghost", size: "sm", onClick });
     const button2 = root2.querySelector("button");
-    button2.setAttribute("aria-label", "OpenSpec quickstart");
-    tooltip(button2, "OpenSpec quickstart");
+    button2.setAttribute("aria-label", "SuperSpec quickstart");
+    tooltip(button2, "SuperSpec quickstart");
     const icon2 = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     icon2.setAttribute("viewBox", "0 0 24 24");
     icon2.setAttribute("width", "16");
@@ -4937,7 +4949,7 @@ ${GUEST_UI_LOOK_CSS}`;
     header.append(notices, heading, toolbar);
     const contextNotice = document.createElement("p");
     contextNotice.className = "notice";
-    contextNotice.textContent = "Select an OpenChamber project or worktree to view its OpenSpec changes.";
+    contextNotice.textContent = "Select an OpenChamber project or worktree to view its SuperSpec changes.";
     const board = document.createElement("section");
     board.className = "board";
     const sections = [...stages, { id: "archived", label: "Archived", action: "" }].map((stage) => {
@@ -5115,7 +5127,9 @@ ${GUEST_UI_LOOK_CSS}`;
           disabled: item.unavailable,
           pending: item.pending,
           action: item.action,
-          available: currentAvailable
+          available: currentAvailable,
+          completedTasks: change.completedTasks,
+          totalTasks: change.totalTasks
         });
       entry.actionRoot.hidden = !!item.archived;
       entry.status.hidden = !item.stale && !item.unavailable;
@@ -5178,8 +5192,8 @@ ${GUEST_UI_LOOK_CSS}`;
         setupNotice.update(
           state.canSetup ? {
             tone: "warning",
-            title: "OpenSpec is not set up",
-            body: "Open Settings to set up OpenSpec for this project."
+            title: "SuperSpec is not set up",
+            body: "Open Settings to set up SuperSpec for this project."
           } : null
         );
         const allCards = [...state.cards, ...state.archived ?? []];
@@ -9212,10 +9226,15 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     complete: "success"
   };
   var artifactLabels = {
+    brainstorm: "Brainstorm",
     proposal: "Proposal",
     specs: "Specs",
     design: "Design",
-    tasks: "Tasks"
+    tasks: "Tasks",
+    plan: "Plan",
+    apply: "Apply",
+    verify: "Verify",
+    finalize: "Finalize"
   };
   var readiness = {
     done: "Written",
@@ -9374,7 +9393,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
             disabled: state.unavailable,
             pending: state.pending,
             action: state.primaryAction,
-            available: state.available
+            available: state.available,
+            completedTasks: state.change.completedTasks,
+            totalTasks: state.change.totalTasks
           });
         actionRoot.hidden = !!state.archived;
         deleteRoot.hidden = !!state.archived;
@@ -9868,9 +9889,9 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   }
 
   // src/panel/archive-prompt.ts
-  var archiveAllPrompt = `Archive all completed OpenSpec changes in this session's project/worktree.
+  var archiveAllPrompt = `Archive all completed SuperSpec changes in this session's project/worktree.
 
-Run openspec list --json for a fresh active-change listing and resolve its OpenSpec planning context, honouring declared stores and the selected CLI root. Inspect each change with openspec status --change "<name>" --json and current CLI-reported task counts. Only changes with every applicable planning artefact done or explicitly skipped, a positive task total, and all tasks complete qualify. Skip unfinished, zero-task, unavailable or unreadable changes. Never use an incomplete-work warning override or infer successful verification from a Complete card or task counts.
+Run openspec list --json for a fresh active-change listing and resolve its SuperSpec planning context (schema: superspec), honouring declared stores and the selected CLI root. Inspect each change with openspec status --change "<name>" --json and current CLI-reported task counts. Only changes with every applicable planning artefact done or explicitly skipped, a positive task total, all tasks complete, and finalize settled when present qualify. Skip unfinished, zero-task, unavailable or unreadable changes. Never use an incomplete-work warning override or infer successful verification from a Complete card or task counts.
 
 Use your skill tool to load and invoke the openspec-archive-change skill for each qualifying named change sequentially. Recheck completion before each archive and assess spec sync against the current main specs after any preceding archive. Preserve the skill's prerequisites, sync assessment, user choices and blockers; ask its required questions rather than treating this bulk request as permission to bypass them. Do not implement unfinished work or automatically resolve blockers.
 
@@ -9943,9 +9964,9 @@ Report archived, skipped and blocked changes with reasons. If none qualify, make
     },
     contributes: {
       panel: {
-        id: "openspec-board",
-        name: "OpenSpec",
-        icon: "assets/openspec-logo.svg",
+        id: "superspec-board",
+        name: "SuperSpec",
+        icon: "assets/superspec-logo.svg",
         entry: "panel/index.html",
         mobile: true
       },
@@ -9967,7 +9988,7 @@ Report archived, skipped and blocked changes with reasons. If none qualify, make
     }
   };
   var package_default = {
-    name: "openchamber-openspec",
+    name: "openchamber-superspec",
     version: "1.5.0",
     private: true,
     type: "module",
@@ -9980,13 +10001,14 @@ Report archived, skipped and blocked changes with reasons. If none qualify, make
       "build:service": "esbuild src/service.ts --bundle --format=cjs --platform=node --target=node22 --outfile=service/main.js",
       "build:model:test": "esbuild src/model.ts --bundle --format=esm --platform=node --target=node22 --outfile=build/model.mjs",
       "build:resources:test": "esbuild src/panel/resources.ts --bundle --format=esm --platform=node --target=node22 --outfile=build/resources.mjs",
+      "build:schema:test": "esbuild src/service/superspec-schema.ts --bundle --format=esm --platform=node --target=node22 --outfile=build/superspec-schema.mjs",
       check: "npm run lint && npm run format:check && npm run typecheck && npm test && npm run build",
       lint: "eslint src eslint.config.mjs",
       "lint:fix": "eslint src eslint.config.mjs --fix",
       "format:check": "prettier --check src test panel/*.html service/package.json package.json tsconfig.json eslint.config.mjs README.md .prettierrc .vscode/tasks.json",
       format: "prettier --write src test panel/*.html service/package.json package.json tsconfig.json eslint.config.mjs README.md .prettierrc .vscode/tasks.json",
       typecheck: "tsc --noEmit",
-      test: "npm run build:panel && npm run build:status && npm run build:service && npm run build:model:test && npm run build:resources:test && node --test test/*.test.mjs",
+      test: "npm run build:panel && npm run build:status && npm run build:service && npm run build:model:test && npm run build:resources:test && npm run build:schema:test && node --test --test-concurrency=4 test/*.test.mjs",
       clean: `node -e "for (const file of ['panel/main.js', 'panel/status.js', 'service/main.js']) require('node:fs').rmSync(file, { force: true })"`
     },
     openchamber,
@@ -10019,7 +10041,7 @@ Report archived, skipped and blocked changes with reasons. If none qualify, make
       providerId: PANEL_ID,
       id: change,
       title: change,
-      url: "https://openspec.dev/docs/quickstart",
+      url: "https://github.com/danielhanold/superspec",
       data: {
         directory: scope.directory,
         root: scope.root,
@@ -10029,7 +10051,7 @@ Report archived, skipped and blocked changes with reasons. If none qualify, make
       }
     };
   }
-  var projectContext = `Start with a fresh openspec list --json in this session's project context. Stop if the root is missing or unresolved; preserve any CLI-resolved store scope on subsequent commands. Read the effective config and agent guidance. Use config.yaml, or config.yml only when the primary is absent. Resolve paths from the running session, not another checkout.`;
+  var projectContext = `Start with a fresh openspec list --json in this session's project context. Stop if the root is missing or unresolved; preserve any CLI-resolved store scope on subsequent commands. Read the effective config and agent guidance. Expect schema: superspec. Use config.yaml, or config.yml only when the primary is absent. Resolve paths from the running session, not another checkout.`;
   function projectPrompt(action) {
     if (action !== "generate specs") {
       const skill = action === "create config" ? "openspec-create-config" : "openspec-update-config";
@@ -10037,7 +10059,7 @@ Report archived, skipped and blocked changes with reasons. If none qualify, make
 
 ${projectContext}
 
-Reassess the appropriate skill after fresh inspection: use openspec-create-config for missing config, openspec-update-config for an existing planning lesson, and openspec-create-config for an explicit planning rethink. If the intended planning lesson is unclear, ask the user for that lesson; a button click is not evidence of new project policy. Ground guidance in repository evidence and existing decisions. Preserve unrelated YAML settings and user edits, including the effective .yml file. Follow the selected skill's policy agreement, shared-contract checks and write procedure.
+Reassess the appropriate skill after fresh inspection: use openspec-create-config for missing config, openspec-update-config for an existing planning lesson, and openspec-create-config for an explicit planning rethink. Keep schema: superspec unless the user explicitly chooses another schema. If the intended planning lesson is unclear, ask the user for that lesson; a button click is not evidence of new project policy. Ground guidance in repository evidence and existing decisions. Preserve unrelated YAML settings and user edits, including the effective .yml file. Follow the selected skill's policy agreement, shared-contract checks and write procedure.
 
 If a required skill is unavailable, report it rather than invent a skill or install one. Report changed files, checks, diff and verification limits. Do not implement application code, scaffold a feature change or commit.`;
     }
@@ -10054,7 +10076,7 @@ ${projectContext}
 If openspec-explore is unavailable, report it; do not invent or install a skill.`;
   }
   function actionPrompt(change, workflow) {
-    const target = `OpenSpec change "${change.id}"`;
+    const target = `SuperSpec change "${change.id}"`;
     const goal = change.goal?.trim() ? `
 Goal: ${change.goal}` : "";
     const start = `Use your skill tool to load and invoke the ${workflowSkills2[workflow]} skill for ${target}.`;
@@ -10065,15 +10087,15 @@ Investigate the goal, relevant code, options and trade-offs. Discuss findings wi
     if (workflow === "propose")
       return `Use your skill tool to load and invoke the openspec-propose skill for ${target} (existing change).${goal}
 
-Inspect ${target}'s status and current metadata. Preserve existing decisions and any recorded goal; only if current metadata has no goal, establish and record a concise goal from existing change context. Ask the user for clarification if the goal is unclear. Finish planning this existing scaffold and complete missing planning artefacts using OpenSpec's artefact instructions. Do not create another change or implement code. If the skill requires new-change creation, explain the conflict rather than creating another change.`;
+Inspect ${target}'s status and current metadata. Preserve existing decisions and any recorded goal; only if current metadata has no goal, establish and record a concise goal from existing change context. Ask the user for clarification if the goal is unclear. Finish SuperSpec planning for this existing scaffold: brainstorm.md (via superpowers:brainstorming), proposal.md, optional design.md, specs/, tasks.md, then plan.md (via superpowers:writing-plans). Do not create another change or implement code. If the skill requires new-change creation, explain the conflict rather than creating another change.`;
     if (workflow === "ff")
       return `${start}${goal}
 
-This change already exists. Skip the skill's steps for asking what to build and creating the change, and do not suggest continuing it instead: start at openspec status --change "${change.id}" --json and create its remaining planning artefacts in dependency order until it is ready to apply. Do not create another change or implement code.`;
+This change already exists. Skip the skill's steps for asking what to build and creating the change, and do not suggest continuing it instead: start at openspec status --change "${change.id}" --json and create its remaining SuperSpec planning artefacts in dependency order (brainstorm \u2192 proposal \u2192 specs \u2192 tasks \u2192 plan, with Superpowers brainstorming and writing-plans where the schema requires them) until it is ready to apply. Do not create another change or implement code.`;
     if (workflow === "continue")
       return `${start}${goal}
 
-This change already exists. Create the next ready planning artefact for this change, then stop. Do not create another change or implement code.`;
+This change already exists. Prefer the SuperSpec finalize path after verify PASS: produce finalize.md (git-side closeout / PR comment as the schema instructs; superpowers:finishing-a-development-branch remains the escape hatch). If planning artefacts are still incomplete, create only the next ready planning artefact, then stop. Do not create another change or implement application code unless finalize's closeout requires it.`;
     if (workflow === "update")
       return `${start}${goal}
 
@@ -10082,14 +10104,14 @@ Revise and reconcile this change's planning artefacts. Do not implement tasks or
       return `${start}${change.stage === "progress" ? `
 ${change.completedTasks} of ${change.totalTasks} tasks complete. Pick up where implementation left off.` : ""}
 
-Complete all remaining tasks, then verify the implementation against its change artefacts. Resolve any issues found and verify again until all tasks are complete and verification passes. If blocked, report the blocker rather than marking unfinished work complete.`;
+Follow SuperSpec apply: commit change artefacts if needed, use superpowers:using-git-worktrees, then superpowers:subagent-driven-development (TDD + review) against plan.md, write apply.md receipt, and leave verify for the verify workflow. Fallback to superpowers:executing-plans only when subagents are unavailable. If blocked, report the blocker rather than marking unfinished work complete.`;
     if (workflow === "verify")
       return `${start}
 
-Compare implementation with its planning artefacts and report gaps. Do not archive.`;
+Compare implementation with SuperSpec artefacts (specs, tasks, plan, apply.md). Use openspec-verify-change and, where helpful, superpowers:verification-before-completion. Report PASS / PASS_WITH_WARNINGS / FAIL. Do not archive; after PASS continue to finalize via the continue workflow.`;
     return `${start}
 
-Check archival prerequisites, including verification and spec synchronisation; do not assume prior verification.`;
+Check archival prerequisites, including finalize.md and spec synchronisation; do not assume prior verification or finalize.`;
   }
 
   // src/panel/project-view.ts
@@ -10231,8 +10253,8 @@ Check archival prerequisites, including verification and spec synchronisation; d
           throw new Error("The current skills check could not verify Sync.");
         const stillMissing = !availableSkills || availableSkills.location === "none" || missingWorkflowSkills(availableSkills).length > 0;
         const outOfDate = !!check?.value && (check.value.global || check.value.projectFiles > 0);
-        syncIssue = result.status !== "updated" ? result.message : stillMissing ? "Expected OpenSpec skills are still missing." : outOfDate ? "OpenSpec skills are still out of sync." : null;
-        callbacks.notify(syncIssue ? "error" : "success", syncIssue ?? "OpenSpec skills synced.");
+        syncIssue = result.status !== "updated" ? result.message : stillMissing ? "Expected SuperSpec skills are still missing." : outOfDate ? "SuperSpec skills are still out of sync." : null;
+        callbacks.notify(syncIssue ? "error" : "success", syncIssue ?? "SuperSpec skills synced.");
       } catch (caught) {
         if (!current()) return;
         syncIssue = caught instanceof Error ? caught.message : "Skills could not be verified.";
@@ -10340,7 +10362,7 @@ Check archival prerequisites, including verification and spec synchronisation; d
       ].filter(Boolean).join(" and ") : "";
       const guidance = [
         noSkills ? "No OpenSpec skills found. OpenSpec update cannot install skills when no tools or skills are configured." : "",
-        missing.length ? `Missing OpenSpec skills: ${missing.join(", ")}.` : "",
+        missing.length ? `Missing SuperSpec workflow skills: ${missing.join(", ")}.` : "",
         outOfSync && locations ? `Skills are out of sync with the workflows or CLI version. Sync updates ${locations}.` : "",
         syncIssue,
         extra
@@ -10584,14 +10606,14 @@ Check archival prerequisites, including verification and spec synchronisation; d
     const openSpecSection = document.createElement("section");
     openSpecSection.className = "settings-openspec section-stack";
     const openSpecTitle = document.createElement("h3");
-    openSpecTitle.textContent = "OpenSpec";
+    openSpecTitle.textContent = "SuperSpec";
     let canSetup = false;
     const project = document.createElement("section");
     project.className = "settings-project section-stack";
     project.hidden = true;
     const setupRoot = document.createElement("div");
     const setup = mountButton(setupRoot, {
-      label: "Set up OpenSpec",
+      label: "Set up SuperSpec",
       size: "sm",
       onClick: () => {
         if (!canSetup) return;
@@ -10668,22 +10690,22 @@ Check archival prerequisites, including verification and spec synchronisation; d
     workflowTitle.textContent = "Workflows";
     workflowSection.setAttribute("aria-labelledby", workflowTitle.id);
     const workflowDescription = document.createElement("p");
-    workflowDescription.textContent = "Choose the OpenSpec workflows your agents get. Applies to every project on this OpenChamber server.";
+    workflowDescription.textContent = "Choose the SuperSpec workflows your agents get. Applies to every project on this OpenChamber server.";
     const picker = document.createElement("div");
     picker.className = "workflow-picker";
     const workflowOptions = [
-      ["propose", "Propose change", "Create proposal, design, and tasks from a request"],
+      ["propose", "Propose change", "Brainstorm through plan artefacts for a request"],
       ["explore", "Explore ideas", "Investigate a problem before implementation"],
       ["new", "New change", "Create a new change scaffold quickly"],
-      ["continue", "Continue change", "Create a change's next planning artefact"],
-      ["apply", "Apply tasks", "Implement tasks from the current change"],
+      ["continue", "Continue change", "Finalize after verify, or create the next planning artefact"],
+      ["apply", "Apply tasks", "Implement via worktree + Superpowers TDD against plan.md"],
       ["update", "Update change", "Revise the planning artefacts of an existing change"],
-      ["ff", "Fast-forward", "Create all of a change's planning artefacts in one go"],
+      ["ff", "Fast-forward", "Create all SuperSpec planning artefacts in one go"],
       ["sync", "Sync specs", "Sync change artefacts with specs"],
       ["archive", "Archive change", "Finalise and archive a completed change"],
       ["bulk-archive", "Bulk archive", "Archive multiple completed changes together"],
-      ["verify", "Verify change", "Run verification checks against a change"],
-      ["onboard", "Onboard", "Guided onboarding flow for OpenSpec"]
+      ["verify", "Verify change", "Verify implementation against SuperSpec artefacts"],
+      ["onboard", "Onboard", "Guided onboarding flow for SuperSpec"]
     ];
     const checkboxes = workflowOptions.map(([id, label, hint]) => {
       const target = document.createElement("div");
@@ -10739,7 +10761,7 @@ Check archival prerequisites, including verification and spec synchronisation; d
           selectedWorkflows = new Set(submitted);
       }
       paintWorkflows();
-      if (!profileReady) notify("error", "The OpenSpec workflow profile is unavailable.");
+      if (!profileReady) notify("error", "The SuperSpec workflow profile is unavailable.");
     }
     async function applyWorkflows() {
       if (!directory) return;
@@ -10816,8 +10838,8 @@ Check archival prerequisites, including verification and spec synchronisation; d
       });
     }
     const telemetrySwitch = mountSwitch(telemetryRoot, {
-      label: "OpenSpec telemetry",
-      description: "Send anonymous usage data to the OpenSpec maintainers. Environment variables such as OPENSPEC_TELEMETRY or DO_NOT_TRACK still turn it off.",
+      label: "OpenSpec CLI telemetry",
+      description: "Send anonymous usage data to the OpenSpec CLI maintainers. Environment variables such as OPENSPEC_TELEMETRY or DO_NOT_TRACK still turn it off.",
       checked: true,
       disabled: true,
       onChange: (enabled2) => {
@@ -10872,7 +10894,7 @@ Check archival prerequisites, including verification and spec synchronisation; d
       }
     });
     const versionTitle = document.createElement("h3");
-    telemetryRoot.querySelector("button").setAttribute("aria-label", "OpenSpec telemetry");
+    telemetryRoot.querySelector("button").setAttribute("aria-label", "OpenSpec CLI telemetry");
     versionTitle.textContent = "About";
     const aboutRoot = document.createElement("section");
     aboutRoot.className = "settings-about section-stack";
@@ -10892,7 +10914,7 @@ Check archival prerequisites, including verification and spec synchronisation; d
       }
     });
     const extension = mountTextField(extensionRoot, {
-      label: "OpenChamber OpenSpec extension",
+      label: "OpenChamber SuperSpec extension",
       value: package_default.version,
       disabled: true,
       onChange: () => {
@@ -10903,8 +10925,8 @@ Check archival prerequisites, including verification and spec synchronisation; d
       [cliRoot, "https://github.com/Fission-AI/OpenSpec", "OpenSpec CLI on GitHub"],
       [
         extensionRoot,
-        "https://github.com/jaythomasonprojects/openchamber-openspec",
-        "OpenChamber OpenSpec extension on GitHub"
+        "https://github.com/naranor/openchamber-superspec",
+        "OpenChamber SuperSpec extension on GitHub"
       ]
     ]) {
       const linkRoot = document.createElement("span");
@@ -10953,7 +10975,7 @@ Check archival prerequisites, including verification and spec synchronisation; d
       const telemetryRead = telemetryGeneration;
       alert.update(null);
       cli.update({
-        value: directory ? "Loading version\u2026" : "Select a project to read OpenSpec settings."
+        value: directory ? "Loading version\u2026" : "Select a project to read SuperSpec settings."
       });
       telemetryReady = false;
       paintTelemetry();
@@ -11034,7 +11056,7 @@ Check archival prerequisites, including verification and spec synchronisation; d
     const dialog = document.createElement("dialog");
     const title = document.createElement("h2");
     title.id = "setup-title";
-    title.textContent = "Set up OpenSpec?";
+    title.textContent = "Set up SuperSpec?";
     dialog.setAttribute("aria-labelledby", title.id);
     const description = document.createElement("p");
     let message = "";
@@ -11134,7 +11156,7 @@ Check archival prerequisites, including verification and spec synchronisation; d
       open() {
         target = callbacks.current();
         if (!target || dialog.open) return;
-        description.textContent = `Create openspec/ in ${target}, with a config file, changes folder and specs folder, and install OpenCode skills. The CLI may install skills for your account.`;
+        description.textContent = `Create openspec/ in ${target} with the SuperSpec schema, config, changes and specs folders, and install OpenCode skills. The CLI may install skills for your account.`;
         message = unresolved.has(target) ? "The previous setup outcome is unresolved. Read the original project before another attempt." : "";
         paint();
         dialog.showModal();
@@ -11594,7 +11616,7 @@ Check archival prerequisites, including verification and spec synchronisation; d
     async function preparePrompt(change, captured, originatingEpoch, intent, originatingSession = sessionId, originatingSessionGeneration = sessionGeneration) {
       const current = changes.find((item) => item.id === change.id);
       const [workflow, destination] = intent.split(":");
-      if (!captured || scope !== captured || epoch !== originatingEpoch || sessionId !== originatingSession || sessionGeneration !== originatingSessionGeneration || unavailableIds.has(change.id) || !current || current.stage !== change.stage || !stageWorkflows(current.stage, availableWorkflows(skills)).includes(workflow) || !workflowDestinations(workflow).includes(destination))
+      if (!captured || scope !== captured || epoch !== originatingEpoch || sessionId !== originatingSession || sessionGeneration !== originatingSessionGeneration || unavailableIds.has(change.id) || !current || current.stage !== change.stage || !stageWorkflows(current.stage, availableWorkflows(skills), current).includes(workflow) || !workflowDestinations(workflow).includes(destination))
         return;
       if (destination !== "current") {
         await runWorkflow(
@@ -11633,7 +11655,9 @@ Check archival prerequisites, including verification and spec synchronisation; d
       const expectedSessionGeneration = sessionGeneration;
       const opening = projectSelection;
       const current = (launched = false) => !disposed && scope === captured && epoch === originatingEpoch && sessionId === expectedSession && sessionGeneration === expectedSessionGeneration && (target.kind === "project" ? launched || projectOpen && projectSelection === opening : !unavailableIds.has(target.change.id) && changes.some(
-        (item) => item.id === target.change.id && item.stage === target.change.stage && stageWorkflows(item.stage, availableWorkflows(skills)).includes(target.workflow)
+        (item) => item.id === target.change.id && item.stage === target.change.stage && stageWorkflows(item.stage, availableWorkflows(skills), item).includes(
+          target.workflow
+        )
       ));
       worktreePending.add(key);
       render();
@@ -11985,7 +12009,7 @@ Check archival prerequisites, including verification and spec synchronisation; d
         const result = await host2.startSession({
           providerId: PANEL_ID,
           id: "archive-all",
-          title: "Archive completed OpenSpec changes",
+          title: "Archive completed SuperSpec changes",
           url: "https://openspec.dev/docs/quickstart",
           navigation: "preserve",
           text: archiveAllPrompt

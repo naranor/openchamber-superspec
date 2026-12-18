@@ -34,7 +34,10 @@ export type ProjectConfigDocument = ProjectConfig & { content: string | null };
 export type BoardScope = Context & { projectId: string; sessionId: string | null };
 export type BoardAction = { action: "create" } | { action: "change"; change: string };
 export type BoardRequest = BoardScope & BoardAction & { requestId: string };
+/** OpenSpec CLI core profile (locked in Settings). */
 export const coreWorkflows = ["propose", "explore", "apply", "update", "sync", "archive"] as const;
+/** SuperSpec board defaults: core plus verify/continue for finalize. */
+export const superspecWorkflows = [...coreWorkflows, "verify", "continue"] as const;
 /** The server account's profile; null when the CLI cannot report it. */
 export type Profile = { name: string; workflows: string[] } | null;
 export const allWorkflows = [

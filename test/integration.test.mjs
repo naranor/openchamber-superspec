@@ -76,7 +76,16 @@ for (const shared of [false, true])
       await writeFile(fallbackConfigPath, fallbackConfig);
       const cliCalls = [];
       let profile = "custom";
-      let profileWorkflows = ["propose", "explore", "apply", "update", "verify", "archive"];
+      // Omit locked Sync so Settings Apply stays dirty; keep verify/continue for SuperSpec menus.
+      let profileWorkflows = [
+        "propose",
+        "explore",
+        "apply",
+        "update",
+        "verify",
+        "continue",
+        "archive",
+      ];
       let cliTasks = [];
       let livePage;
       const service = createOpenSpecService(
@@ -248,9 +257,12 @@ for (const shared of [false, true])
         await rename(join(directory, "openspec"), join(directory, ".openspec-saved"));
         await page.goto(hostUrl, { waitUntil: "networkidle" });
         const panelFrame = page.frameLocator('iframe[title="OpenSpec integration panel"]');
-        await panelFrame.getByRole("alert").filter({ hasText: "OpenSpec is not set up" }).waitFor();
+        await panelFrame
+          .getByRole("alert")
+          .filter({ hasText: "SuperSpec is not set up" })
+          .waitFor();
         await panelFrame.getByRole("button", { name: "Settings", exact: true }).click();
-        await panelFrame.getByRole("button", { name: "Set up OpenSpec", exact: true }).waitFor();
+        await panelFrame.getByRole("button", { name: "Set up SuperSpec", exact: true }).waitFor();
         assert.equal(await page.evaluate(() => __requests.some((r) => r.path === "/setup")), false);
         await panelFrame.getByRole("button", { name: "Close settings", exact: true }).click();
         await page.evaluate(() => {
@@ -596,7 +608,7 @@ for (const shared of [false, true])
         assert.equal(await syncCheckbox.getAttribute("aria-checked"), "true");
         assert.equal(await syncCheckbox.isDisabled(), true);
         assert.equal(
-          await settings.getByRole("button", { name: "Set up OpenSpec", exact: true }).count(),
+          await settings.getByRole("button", { name: "Set up SuperSpec", exact: true }).count(),
           0,
         );
         const apply = settings.getByRole("button", { name: "Apply", exact: true });
@@ -639,7 +651,8 @@ for (const shared of [false, true])
         await panelFrame.getByRole("tab", { name: /^Specs/ }).click();
         await panelFrame.locator("details summary").filter({ hasText: "existing" }).click();
         await panelFrame.getByRole("heading", { name: "Existing main spec" }).waitFor();
-        assert.equal(await readFile(fallbackConfigPath, "utf8"), fallbackConfig);
+        // Project Sync installs the vendored SuperSpec schema into the fallback config.
+        assert.equal(await readFile(fallbackConfigPath, "utf8"), "schema: superspec\n");
         assert.equal(await readFile(mainSpec, "utf8"), "# Existing main spec\n");
         await rm(fallbackConfigPath);
         await panelFrame.getByRole("button", { name: "Refresh", exact: true }).click();
@@ -697,7 +710,7 @@ for (const shared of [false, true])
         assert.equal(await page.evaluate(() => window.__compose.mode), "replace");
         assert.match(
           await page.evaluate(() => window.__compose.text),
-          /^Use your skill tool to load and invoke the openspec-propose skill for OpenSpec change "created-in-fixture" \(existing change\)\.\nGoal: Fixture creation goal\n\nInspect/,
+          /^Use your skill tool to load and invoke the openspec-propose skill for SuperSpec change "created-in-fixture" \(existing change\)\.\nGoal: Fixture creation goal\n\nInspect/,
         );
         await panelFrame.getByRole("button", { name: "created-in-fixture" }).click();
         await panelFrame.getByRole("button", { name: "Delete change" }).click();

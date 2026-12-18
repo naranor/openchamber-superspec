@@ -8,7 +8,7 @@ export function changeItem(scope: Scope, change: string) {
     providerId: PANEL_ID,
     id: change,
     title: change,
-    url: "https://openspec.dev/docs/quickstart",
+    url: "https://github.com/danielhanold/superspec",
     data: {
       directory: scope.directory,
       root: scope.root,
@@ -19,7 +19,7 @@ export function changeItem(scope: Scope, change: string) {
   };
 }
 
-const projectContext = `Start with a fresh openspec list --json in this session's project context. Stop if the root is missing or unresolved; preserve any CLI-resolved store scope on subsequent commands. Read the effective config and agent guidance. Use config.yaml, or config.yml only when the primary is absent. Resolve paths from the running session, not another checkout.`;
+const projectContext = `Start with a fresh openspec list --json in this session's project context. Stop if the root is missing or unresolved; preserve any CLI-resolved store scope on subsequent commands. Read the effective config and agent guidance. Expect schema: superspec. Use config.yaml, or config.yml only when the primary is absent. Resolve paths from the running session, not another checkout.`;
 
 export function projectPrompt(action: ProjectAction): string {
   if (action !== "generate specs") {
@@ -28,7 +28,7 @@ export function projectPrompt(action: ProjectAction): string {
 
 ${projectContext}
 
-Reassess the appropriate skill after fresh inspection: use openspec-create-config for missing config, openspec-update-config for an existing planning lesson, and openspec-create-config for an explicit planning rethink. If the intended planning lesson is unclear, ask the user for that lesson; a button click is not evidence of new project policy. Ground guidance in repository evidence and existing decisions. Preserve unrelated YAML settings and user edits, including the effective .yml file. Follow the selected skill's policy agreement, shared-contract checks and write procedure.
+Reassess the appropriate skill after fresh inspection: use openspec-create-config for missing config, openspec-update-config for an existing planning lesson, and openspec-create-config for an explicit planning rethink. Keep schema: superspec unless the user explicitly chooses another schema. If the intended planning lesson is unclear, ask the user for that lesson; a button click is not evidence of new project policy. Ground guidance in repository evidence and existing decisions. Preserve unrelated YAML settings and user edits, including the effective .yml file. Follow the selected skill's policy agreement, shared-contract checks and write procedure.
 
 If a required skill is unavailable, report it rather than invent a skill or install one. Report changed files, checks, diff and verification limits. Do not implement application code, scaffold a feature change or commit.`;
   }
@@ -46,22 +46,22 @@ If openspec-explore is unavailable, report it; do not invent or install a skill.
 }
 
 export function actionPrompt(change: DerivedChange, workflow: Workflow): string {
-  const target = `OpenSpec change "${change.id}"`;
+  const target = `SuperSpec change "${change.id}"`;
   const goal = change.goal?.trim() ? `\nGoal: ${change.goal}` : "";
   const start = `Use your skill tool to load and invoke the ${workflowSkills[workflow]} skill for ${target}.`;
   if (workflow === "explore")
     return `${start}${goal}\n\nInvestigate the goal, relevant code, options and trade-offs. Discuss findings without file changes or implementation. If no goal is recorded, inspect existing context and ask the user to clarify it if necessary; do not invent a goal.`;
   if (workflow === "propose")
-    return `Use your skill tool to load and invoke the openspec-propose skill for ${target} (existing change).${goal}\n\nInspect ${target}'s status and current metadata. Preserve existing decisions and any recorded goal; only if current metadata has no goal, establish and record a concise goal from existing change context. Ask the user for clarification if the goal is unclear. Finish planning this existing scaffold and complete missing planning artefacts using OpenSpec's artefact instructions. Do not create another change or implement code. If the skill requires new-change creation, explain the conflict rather than creating another change.`;
+    return `Use your skill tool to load and invoke the openspec-propose skill for ${target} (existing change).${goal}\n\nInspect ${target}'s status and current metadata. Preserve existing decisions and any recorded goal; only if current metadata has no goal, establish and record a concise goal from existing change context. Ask the user for clarification if the goal is unclear. Finish SuperSpec planning for this existing scaffold: brainstorm.md (via superpowers:brainstorming), proposal.md, optional design.md, specs/, tasks.md, then plan.md (via superpowers:writing-plans). Do not create another change or implement code. If the skill requires new-change creation, explain the conflict rather than creating another change.`;
   if (workflow === "ff")
-    return `${start}${goal}\n\nThis change already exists. Skip the skill's steps for asking what to build and creating the change, and do not suggest continuing it instead: start at openspec status --change "${change.id}" --json and create its remaining planning artefacts in dependency order until it is ready to apply. Do not create another change or implement code.`;
+    return `${start}${goal}\n\nThis change already exists. Skip the skill's steps for asking what to build and creating the change, and do not suggest continuing it instead: start at openspec status --change "${change.id}" --json and create its remaining SuperSpec planning artefacts in dependency order (brainstorm → proposal → specs → tasks → plan, with Superpowers brainstorming and writing-plans where the schema requires them) until it is ready to apply. Do not create another change or implement code.`;
   if (workflow === "continue")
-    return `${start}${goal}\n\nThis change already exists. Create the next ready planning artefact for this change, then stop. Do not create another change or implement code.`;
+    return `${start}${goal}\n\nThis change already exists. Prefer the SuperSpec finalize path after verify PASS: produce finalize.md (git-side closeout / PR comment as the schema instructs; superpowers:finishing-a-development-branch remains the escape hatch). If planning artefacts are still incomplete, create only the next ready planning artefact, then stop. Do not create another change or implement application code unless finalize's closeout requires it.`;
   if (workflow === "update")
     return `${start}${goal}\n\nRevise and reconcile this change's planning artefacts. Do not implement tasks or edit code.`;
   if (workflow === "apply")
-    return `${start}${change.stage === "progress" ? `\n${change.completedTasks} of ${change.totalTasks} tasks complete. Pick up where implementation left off.` : ""}\n\nComplete all remaining tasks, then verify the implementation against its change artefacts. Resolve any issues found and verify again until all tasks are complete and verification passes. If blocked, report the blocker rather than marking unfinished work complete.`;
+    return `${start}${change.stage === "progress" ? `\n${change.completedTasks} of ${change.totalTasks} tasks complete. Pick up where implementation left off.` : ""}\n\nFollow SuperSpec apply: commit change artefacts if needed, use superpowers:using-git-worktrees, then superpowers:subagent-driven-development (TDD + review) against plan.md, write apply.md receipt, and leave verify for the verify workflow. Fallback to superpowers:executing-plans only when subagents are unavailable. If blocked, report the blocker rather than marking unfinished work complete.`;
   if (workflow === "verify")
-    return `${start}\n\nCompare implementation with its planning artefacts and report gaps. Do not archive.`;
-  return `${start}\n\nCheck archival prerequisites, including verification and spec synchronisation; do not assume prior verification.`;
+    return `${start}\n\nCompare implementation with SuperSpec artefacts (specs, tasks, plan, apply.md). Use openspec-verify-change and, where helpful, superpowers:verification-before-completion. Report PASS / PASS_WITH_WARNINGS / FAIL. Do not archive; after PASS continue to finalize via the continue workflow.`;
+  return `${start}\n\nCheck archival prerequisites, including finalize.md and spec synchronisation; do not assume prior verification or finalize.`;
 }
